@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scorito darts planner</title>
+<meta name="claude:search" content="Planner voor de Scorito Dartsmanager bij het WK darts 2026/27, met een puntentelling van je eigen ploeg en een overzicht per speeldag. Berekent met een vormmodel en duizenden toernooisimulaties winkansen per speler en stelt de ploeg van 20 darters met de meeste verwachte punten samen, inclusief aanvoerdersadvies per ronde. Uitslagen invoeren en herberekenen kan tijdens het toernooi. Donker scorebord-ontwerp met rode en groene accenten.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: scherp, sportief, praktisch — een tool die je tijdens het toernooi openhoudt
+   IDEA: het tv-scorebord van de oche: zwart bord, krijtwitte cijfers, rood en groen van de segmenten
+   PICTURE: de ploeg zelf als scorebord met het verwachte puntentotaal groot erboven
+   COLOUR and TYPE: bordzwart + sisal-licht, segmentrood als accent, segmentgroen voor kansen; Barlow Condensed + Inter
+   LAYOUT: zwarte kopband met totaal, tabbladen, één kolom tot 1100px, tabellen die op de telefoon stapelen */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0c0d0e);--card:light-dark(#fff,#16181a);--ink:light-dark(#141414,#ece8df);--mute:light-dark(#62605a,#9a978f);--line:light-dark(#dcd6c8,#2a2c2e);--red:light-dark(#c4122f,#ff4b5c);--green:light-dark(#0b7a45,#3ccf86);--board:#101112;--chalk:#f3efe4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
+h2{font-size:32px;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,input,select{font:inherit}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn:focus-visible,.chip:focus-visible,.side:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--board);color:var(--chalk);padding:22px 0 0;border-bottom:6px solid var(--red);background-image:repeating-conic-gradient(from 9deg at 108% 50%,#c4122f14 0 18deg,#0b7a4514 18deg 36deg)}
+.top h1{font-size:clamp(34px,6vw,52px);line-height:1.02;margin:0;text-wrap:balance}
+.top .sub{color:#c9c4b8;margin:6px 0 14px;max-width:60ch;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.who{min-height:44px;font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;padding:0 12px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff14;color:#fff}
+.who option{color:#111}
+.score{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;padding-bottom:20px}
+.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:clamp(64px,14vw,112px);line-height:.9;color:#fff;font-variant-numeric:tabular-nums}
+.big small{font-size:.32em;color:#c9c4b8;font-weight:600;display:block;letter-spacing:.02em}
+.parts{display:flex;gap:22px;flex-wrap:wrap}
+.parts div{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:30px;font-weight:700;line-height:1}
+.parts span{display:block;font:500 13px Inter;color:#c9c4b8;margin-top:4px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:6px}
+.tab{flex:none;min-height:44px;padding:10px 18px;border:0;border-radius:10px 10px 0 0;background:#ffffff14;color:#ddd8cc;font-weight:600;cursor:pointer}
+.tab[aria-selected=true]{background:var(--red);color:#fff}
+.status{font-size:13px;color:#c9c4b8;min-height:20px;padding-bottom:6px}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1>Scorito Dartsmanager-planner</h1>
+    <p class="sub">WK darts 2026/27 · <label for="who">ploeg van</label> <select id="who" class="who"></select></p>
+    <div class="score">
+      <div class="big num" id="tot">…<small>verwachte punten van je ploeg</small></div>
+      <div class="parts"><div id="pBase">…<span>zonder aanvoerder</span></div><div id="pCapt">…<span>extra via aanvoerder</span></div><div id="pCnt">…<span>spelers gekozen</span></div></div>
+    </div>
+    <div class="status" id="status" role="status">Rekenen…</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-v="ploeg" aria-selected="true">Mijn ploeg</button>
+      <button class="tab" role="tab" data-v="punten" aria-selected="false">Punten en dagen</button>
+      <button class="tab" role="tab" data-v="stand" aria-selected="false">Onderlinge stand</button>
+      <button class="tab" role="tab" data-v="spelers" aria-selected="false">Spelers</button>
+      <button class="tab" role="tab" data-v="schema" aria-selected="false">Schema en uitslagen</button>
+      <button class="tab" role="tab" data-v="model" aria-selected="false">Model</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:26px 0 60px}
+.view{display:none}.view.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 18px}
+.capt{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--green);border-radius:12px;padding:14px 16px;margin:0 0 20px}
+.capt h3{font-size:24px;margin:0 0 4px}
+.capt ol{margin:6px 0 0;padding-left:22px}
+.cat{margin:0 0 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cat header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;padding:10px 14px;background:var(--board);color:var(--chalk)}
+.cat header b{font:700 26px "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.cat header span{font-size:13px;color:#c9c4b8}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:10px 14px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .nm{font-weight:600}
+.row .ev{font:700 26px "Barlow Condensed","Arial Narrow",sans-serif;text-align:right;grid-row:span 2;align-self:center;font-variant-numeric:tabular-nums}
+.row .ev small{display:block;font:500 12px Inter;color:var(--mute)}
+.row .info{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);margin-left:4px;white-space:nowrap}
+.tag.g{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.empty{padding:12px 14px;color:var(--mute);font-size:14px}
+</style>
+<main class="wrap">
+<section class="view on" id="v-ploeg">
+  <h2>Jouw ploeg</h2>
+  <p class="mute">De ploeg zoals hij in Scorito staat, met per speler de verwachte punten en kansen. Kies bovenaan wiens ploeg je wilt zien.</p>
+  <p class="small mute" id="noTeam" hidden></p>
+  <div class="capt" id="capt"></div>
+  <div id="teamList"></div>
+</section>
+
+<style>
+.ptot{display:flex;flex-wrap:wrap;gap:14px 30px;align-items:flex-end;background:var(--board);color:var(--chalk);border-radius:12px;padding:16px 18px;margin:0 0 14px}
+.ptot .big{font-size:clamp(56px,12vw,88px)}
+.cats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 18px}
+.cats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.cats b{display:block;font:700 24px "Barlow Condensed","Arial Narrow",sans-serif}
+.cats span{font-size:12px;color:var(--mute)}
+@media(max-width:480px){.cats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cap{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 20px}
+.cap label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+.cap select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px}
+.day{margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.day>header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 14px;background:color-mix(in srgb,var(--line) 40%,transparent);font-weight:600}
+.day>header span{font-weight:500;color:var(--mute);font-size:14px}
+.day.today{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.gm{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:2px 12px;padding:9px 14px;border-top:1px solid var(--line);align-items:center}
+.gm:first-of-type{border-top:0}
+.gm .t{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.gm .who b{font-weight:600}
+.gm .who div{font-size:13px;color:var(--mute)}
+.gm .pts{font:700 22px "Barlow Condensed","Arial Narrow",sans-serif;text-align:right;white-space:nowrap}
+.gm .pts small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.gm.lost .pts{color:var(--mute)}.gm.won .pts{color:var(--green)}
+.badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font:700 13px Inter,sans-serif;color:#fff;margin-right:4px;vertical-align:1px}
+.bA{background:#c4122f}.bB{background:#2457c5}.bC{background:#0b7a45}.bD{background:#d9730d}.bE{background:#7a3fb8}.bF{background:#5b6168}
+</style>
+<section class="view" id="v-punten">
+  <h2>Jouw punten</h2>
+  <p class="mute">Berekend met de ploeg uit Mijn ploeg en de uitslagen tot nu toe. Klopt je E- en F-selectie niet met Scorito, pas hem dan aan bij Spelers. Vul per ronde je aanvoerder in, anders telt de bonus niet mee.</p>
+  <div class="ptot"><div class="big num" id="ptNow">0<small>punten tot nu toe</small></div><div class="parts"><div id="ptCapt">0<span>waarvan aanvoerder</span></div><div id="ptLeft">0<span>nog verwacht erbij</span></div><div id="ptAlive">0<span>spelers nog in het toernooi</span></div></div></div>
+  <div class="cats" id="ptCats"></div>
+  <h3 class="rnd" style="margin-top:6px">Aanvoerder per ronde</h3>
+  <div class="cap" id="capSel"></div>
+  <h3 class="rnd">Per dag</h3>
+  <div id="days"></div>
+</section>
+
+<style>
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:44px;min-width:44px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=search]{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;flex:1 1 200px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600;background:color-mix(in srgb,var(--line) 35%,transparent)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:color-mix(in srgb,var(--green) 9%,transparent)}
+.ck{width:24px;height:24px;accent-color:var(--green)}
+.meter{height:6px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--green)}
+.quota{font-size:14px;margin:0 0 10px}
+.scroll{overflow-x:auto;border-radius:12px}
+#ptab{min-width:760px}
+</style>
+<section class="view" id="v-spelers">
+  <h2>Alle 128 spelers</h2>
+  <p class="mute">Vink spelers aan om je eigen ploeg te maken: 3 uit A, B, C en D, 4 uit E en F. Verwachte punten zijn zonder aanvoerder.</p>
+  <div class="bar"><div class="chips" id="catChips"></div><input type="search" id="q" placeholder="Zoek speler" aria-label="Zoek speler"></div>
+  <p class="quota" id="quota"></p>
+  <div class="scroll"><table id="ptab"></table></div>
+</section>
+
+<style>
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:0 0 10px}
+.side{min-height:52px;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;position:relative;overflow:hidden}
+.side b{display:block;font-weight:600;overflow-wrap:anywhere}
+.side span{font-size:13px;color:var(--mute)}
+.side.win{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+.side.lose{opacity:.5}
+.side.mine b::after{content:" · in ploeg";font-weight:500;font-size:12px;color:var(--red)}
+.side i{position:absolute;left:0;bottom:0;height:3px;background:var(--green)}
+.rnd{margin:22px 0 8px;font-size:26px}
+</style>
+<section class="view" id="v-schema">
+  <h2>Schema en uitslagen</h2>
+  <p class="mute">Tik tijdens het toernooi op de winnaar van elke partij en druk op Herbereken: alle kansen, het advies en de aanvoerderskeuze worden dan opnieuw berekend. Nog een keer tikken maakt het ongedaan.</p>
+  <div class="bar"><button class="btn pri" id="recalc">Herbereken met uitslagen</button><div class="chips" id="rndChips"></div></div>
+  <div id="matches"></div>
+</section>
+
+<style>
+.set{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 18px;display:grid;gap:14px}
+.set label{display:grid;gap:4px;font-weight:600}
+.set input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.prose p,.prose li{max-width:68ch}
+</style>
+<section class="view" id="v-stand">
+  <h2>Onderlinge stand</h2>
+  <p class="mute">Punten tot nu toe volgens de uitslagen en de aanvoerders per ronde. Verwacht eindtotaal komt uit de simulatie van de rest van het toernooi.</p>
+  <div class="scroll"><table id="standT"></table></div>
+  <p class="small mute">Eigen link per deelnemer: zet #mark, #swen, #jesse of #niels achter de link van deze pagina.</p>
+</section>
+
+<section class="view prose" id="v-model">
+  <h2>Hoe het model rekent</h2>
+  <ol>
+    <li><b>Sterkte.</b> Basis is het 90-dagen-gemiddelde uit de formranking. Dat wordt deels bijgestuurd naar het seizoensgemiddelde van 2026 bij Darts Orakel; spelers buiten hun top 50 krijgen daar een geschatte waarde. Bekende stage-spelers krijgen een bonus omdat ze op tv hoger gooien dan op de vloer (Littler ongeveer +4, Van Gerwen, Wright en Michael Smith ongeveer +2, Cullen +1,5). Kwalificanten, die zelden op het podium staan, krijgen een kleine aftrek. Per gesimuleerd toernooi krijgt iedereen daarnaast een willekeurige afwijking, omdat vorm op het WK nooit precies gelijk is aan de cijfers.</li>
+    <li><b>Partij.</b> Het verschil in gemiddelde bepaalt de kans op een leg, met voordeel voor wie begint. Daaruit volgen sets (eerst naar 3 legs) en de partij: best of 5 sets in ronde 1 en 2, best of 7 in ronde 3 en 4, 9 in de kwartfinale, 11 in de halve finale en 13 in de finale.</li>
+    <li><b>Toernooi.</b> De echte loting wordt duizenden keren uitgespeeld. Zo weet het model per speler hoe vaak hij elke ronde wint en hoeveel Scorito-punten dat oplevert.</li>
+    <li><b>Ploeg.</b> Twee spelers die elkaar in ronde 1 treffen, kunnen nooit allebei punten pakken. Dat zit al in de simulatie: het model kiest ze alleen samen als hun verwachte punten opgeteld meer zijn dan wat een alternatief oplevert. Daarna probeert het ruilen per categorie, waarbij ook de aanvoerder meetelt (×3 in ronde 1–4, ×4 vanaf de kwartfinale).</li>
+  </ol>
+  <div class="set">
+    <label for="kS">Hoe zwaar telt vorm <span class="mute small" id="kV"></span><input type="range" id="kS" min="0.04" max="0.12" step="0.005"></label>
+    <label for="sdS">Onzekerheid in vorm <span class="mute small" id="sdV"></span><input type="range" id="sdS" min="0" max="3" step="0.25"></label>
+    <label for="oS">Gewicht seizoensgemiddelde Darts Orakel <span class="mute small" id="oV"></span><input type="range" id="oS" min="0" max="1" step="0.1"></label>
+    <label for="stS">Gewicht stage-bonus <span class="mute small" id="stV"></span><input type="range" id="stS" min="0" max="1" step="0.1"></label>
+    <label for="qS">Aftrek kwalificanten <span class="mute small" id="qV"></span><input type="range" id="qS" min="0" max="3" step="0.25"></label>
+    <div class="bar" style="margin:0"><button class="btn pri" id="recalc2">Herbereken</button><button class="btn" id="reset">Standaard herstellen</button></div>
+  </div>
+  <p class="small mute">Bronnen: formranking van @dart.statistics (90 dagen, door de maker gemarkeerd als deels met AI gemaakt), seizoensgemiddelden 2026 van Darts Orakel (top 50), stage-verschillen uit een Darts Orakel-analyse van september 2024. Uitslagen worden na elke speelsessie automatisch bijgewerkt; zelf ingevoerde uitslagen gaan voor. Waarden met * waren op de screenshot onleesbaar en zijn geschat uit de buren in de lijst. Loting via Sporting Life, Scorito-categorieën en puntentabel via pouletips.nl; controleer die in de Dartsmanager zelf. Het model kijkt alleen naar vorm, niet naar ervaring op het WK, plaatsing of bookmakerskansen.</p>
+</section>
+</main>
+
+<script src="data.js"></script>
+<script src="model.js"></script>
+<script>
+var TEAMS = {};
+// gegevens laden: teams.json (ploegen en aanvoerders) en results.json (uitslagen, automatisch bijgewerkt)
+async function loadJSON(f){ const r = await fetch(f+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(f+': '+r.status); return r.json(); }
+async function loadResults(){ try { const j = await loadJSON('results.json'); WINS = j.wins||{}; UPDATED = j.updated||''; SCHED_EXTRA = j.schedule||''; } catch(e){ UPDATED = 'uitslagen konden niet geladen worden'; } }
+Promise.all([loadResults(), loadJSON('teams.json').then(t=>{ TEAMS=t; }).catch(()=>{ TEAMS={'Mark':{team:[],capt:{}}}; })]).then(app);
+// elke 10 minuten kijken of er nieuwe uitslagen zijn
+setInterval(async()=>{ const old = UPDATED; await loadResults(); if (UPDATED!==old && window.recompute) window.recompute(); }, 10*60*1000);
+function app(){
+const D = {FORM, DRAW, CATS, SEEDS, ORAKEL, STAGE};
+const {players, slots} = parseData(D);
+const P = players.length, byName = {}; players.forEach((p,i)=>byName[p.name]=i);
+const DEF = {k:0.08, sd:1.5, orakel:0.4, stage:0.5, qual:1.0};
+const store = { get(k,d){ try{ const v=localStorage.getItem('scdarts-'+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('scdarts-'+k, JSON.stringify(v)); }catch(e){} } };
+let cfg = Object.assign({}, DEF, store.get('cfg', {}));
+let resNames = store.get('results', {});            // "r:m" -> naam winnaar
+let who = store.get('who', 'Mark'); if (!(who in TEAMS)) who='Mark';
+{ const h=decodeURIComponent(location.hash.slice(1)).toLowerCase(); const m=Object.keys(TEAMS).find(n=>n.toLowerCase()===h); if (m) who=m; }
+let teamNames = null;
+let sim=null, adv=null, team=[], cat='A', rnd=0;
+const $ = id=>document.getElementById(id);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = x=> x>=0.995 ? '>99%' : x<0.005 && x>0 ? '<1%' : Math.round(x*100)+'%';
+const results = ()=>{ const r=resultsFromWins(players, slots, WINS); for (const k in resNames) if (resNames[k] in byName) r[k]=byName[resNames[k]]; return r; };
+const autoNf = ()=>Object.keys(resultsFromWins(players, slots, WINS)).length;
+
+// bekende deelnemers per ronde volgens ingevoerde uitslagen
+function bracket(){
+  const R=results(), rounds=[]; let cur=slots.map(x=>x);
+  for (let r=0;r<7;r++){ const ms=[], next=[];
+    for (let m=0;m<cur.length/2;m++){ const a=cur[2*m], b=cur[2*m+1], w=R[r+':'+m];
+      ms.push({r,m,a,b,w: (w===a||w===b)&&a>=0&&b>=0 ? w : -1}); next.push(ms[m].w); }
+    rounds.push(ms); cur=next; }
+  return rounds;
+}
+function currentRound(br){ for (let r=0;r<7;r++) if (br[r].some(m=>m.w<0)) return r; return 6; }
+function opponentR1(p){ const s=slots.indexOf(p); return slots[s^1]; }
+
+function compute(){
+  $('status').textContent='Rekenen… dit duurt een paar seconden';
+  setTimeout(()=>{
+    const t0=performance.now();
+    setRatings(players, cfg);
+    sim = simulate(players, slots, {N:8000, k:cfg.k, sd:cfg.sd, results:results()});
+    // advies blijft gebaseerd op de situatie vóór het toernooi (de ploeg ligt na de deadline vast)
+    if (!adv){ const s0 = Object.keys(results()).length ? simulate(players, slots, {N:8000, k:cfg.k, sd:cfg.sd, results:{}}) : sim; adv = optimize(players, s0, LOCKED.filter(n=>n in byName).map(n=>byName[n])); }
+    loadWho();
+    $('status').textContent = 'Klaar: 8.000 toernooien gesimuleerd in '+((performance.now()-t0)/1000).toFixed(1)+' s'+' · data bijgewerkt '+UPDATED+(autoNf()?' · '+autoNf()+' uitslagen automatisch':'')+(Object.keys(resNames).length?' · '+Object.keys(resNames).length+' zelf ingevoerd':'');
+    renderAll();
+  }, 30);
+}
+function loadWho(){ const T=TEAMS[who]||{team:[],capt:{}};
+  teamNames = store.get('team-'+who, null) || T.team; team = teamNames.filter(n=>n in byName).map(n=>byName[n]);
+  capt = Object.assign({}, T.capt, store.get('capt-'+who, {})); }
+function saveTeam(){ teamNames = team.map(i=>players[i].name); store.set('team-'+who, teamNames); }
+
+function renderHead(){
+  const s = teamScore(players, sim, team);
+  $('tot').innerHTML = Math.round(s.total).toLocaleString('nl-NL')+'<small>verwachte punten van je ploeg</small>';
+  $('pBase').innerHTML = Math.round(s.base).toLocaleString('nl-NL')+'<span>zonder aanvoerder</span>';
+  $('pCapt').innerHTML = '+'+Math.round(s.capt).toLocaleString('nl-NL')+'<span>extra via aanvoerder</span>';
+  $('pCnt').innerHTML = team.length+'/20<span>spelers gekozen</span>';
+  const same = adv.team.every(i=>team.includes(i)) && team.length===20;
+  $('noTeam').hidden = team.length>0; $('noTeam').textContent = 'De ploeg van '+who+' is nog niet ingevuld.';
+}
+
+function renderTeam(){
+  const br=bracket(), cr=currentRound(br), set=new Set(team);
+  // aanvoerdersadvies voor de eerstvolgende ronde
+  const opts = team.filter(p=>sim.reach[p][cr]>0.001).map(p=>({p, v:sim.reach[p][cr+1]*PTS[players[p].cat][cr]*(MULT[cr]-1)})).sort((a,b)=>b.v-a.v).slice(0,3);
+  $('capt').innerHTML = '<h3>Aanvoerder voor '+RONDES[cr].toLowerCase()+'</h3>'+(opts.length?'<div class="small mute">Hoogste verwachte extra punten (×'+MULT[cr]+'). Wissel kan tot zijn partij begint.</div><ol>'+opts.map(o=>'<li><b>'+esc(players[o.p].name)+'</b> · categorie '+players[o.p].cat+' · +'+Math.round(o.v)+' verwacht</li>').join('')+'</ol>':'<div class="mute">Niemand uit je ploeg speelt deze ronde nog.</div>');
+  let html='';
+  for (const c in QUOTA){
+    const mine = team.filter(p=>players[p].cat===c).sort((a,b)=>sim.ev[b]-sim.ev[a]);
+    html += '<section class="cat"><header><b>Categorie '+c+'</b><span>'+mine.length+' van '+QUOTA[c]+' · '+PTS[c][0]+' tot '+Math.max(...PTS[c])+' punten per zege</span></header>';
+    if (!mine.length) html+='<div class="empty">Nog niemand gekozen.</div>';
+    for (const p of mine){ const o=opponentR1(p), pl=players[p];
+      const w1 = sim.reach[p][1], tags=[];
+      if (set.has(o)) tags.push('<span class="tag">ronde 1 tegen '+esc(players[o].name)+', ook in ploeg</span>');
+      const s=slots.indexOf(p), grp=[s^2, s^3].map(x=>slots[x]).filter(x=>set.has(x));
+      if (grp.length) tags.push('<span class="tag">mogelijk ronde 2 tegen '+grp.map(x=>esc(players[x].name)).join(' of ')+'</span>');
+      const out = sim.reach[p][cr]<0.001;
+      html += '<div class="row"'+(out?' style="opacity:.5"':'')+'><div class="nm">'+esc(pl.name)+(pl.seed?' <span class="mute small">('+pl.seed+')</span>':'')+tags.join('')+'</div>'+
+        '<div class="ev">'+Math.round(sim.ev[p])+'<small>verw. punten</small></div>'+
+        '<div class="info">'+(out?'Uitgeschakeld':'R1 vs '+esc(players[o].name)+' · wint R1 '+pct(w1)+' · laatste 16 '+pct(sim.reach[p][4])+' · titel '+pct(sim.reach[p][7]))+'</div></div>';
+    }
+    html+='</section>';
+  }
+  $('teamList').innerHTML = html;
+}
+
+function renderPlayers(){
+  $('catChips').innerHTML = Object.keys(QUOTA).map(c=>'<button class="chip" aria-pressed="'+(c===cat)+'" data-c="'+c+'">'+c+'</button>').join('');
+  const cnt={}; for (const c in QUOTA) cnt[c]=team.filter(p=>players[p].cat===c).length;
+  $('quota').innerHTML = Object.keys(QUOTA).map(c=>'<b>'+c+'</b> '+cnt[c]+'/'+QUOTA[c]).join(' · ');
+  const q=$('q').value.trim().toLowerCase();
+  const list = players.map((p,i)=>i).filter(i=> q ? players[i].name.toLowerCase().includes(q) : players[i].cat===cat).sort((a,b)=>sim.ev[b]-sim.ev[a]);
+  const mx = Math.max(...list.map(i=>sim.ev[i]),1);
+  $('ptab').innerHTML = '<thead><tr><th></th><th>Speler</th><th class="n">Form 90d</th><th class="n">Orakel 2026</th><th class="n">Sterkte</th><th>Ronde 1</th><th class="n">Wint R1</th><th class="n">Laatste 16</th><th class="n">Titel</th><th class="n">Verw. punten</th></tr></thead><tbody>'+
+    list.map(i=>{ const p=players[i], o=opponentR1(i), sel=team.includes(i);
+      return '<tr class="'+(sel?'sel':'')+'"><td><input type="checkbox" class="ck" data-p="'+i+'" '+(sel?'checked':'')+' aria-label="'+esc(p.name)+' in ploeg"></td>'+
+      '<td><b>'+esc(p.name)+'</b> <span class="small mute">'+p.cat+(p.seed?' · ('+p.seed+')':'')+(adv.team.includes(i)?' · advies':'')+'</span></td>'+
+      '<td class="n">'+p.form.toFixed(2)+(p.est?'*':'')+'</td><td class="n">'+(p.orakel!==null?p.orakel.toFixed(2):'<span class="mute">–</span>')+'</td><td class="n"><b>'+p.avg.toFixed(1)+'</b><div class="small mute">'+(p.adj>=0?'+':'')+p.adj.toFixed(1)+(p.stage?' stage':'')+(p.qual?' kwal.':'')+'</div></td><td>'+esc(players[o].name)+' <span class="small mute">'+players[o].cat+'</span></td>'+
+      '<td class="n">'+pct(sim.reach[i][1])+'</td><td class="n">'+pct(sim.reach[i][4])+'</td><td class="n">'+pct(sim.reach[i][7])+'</td>'+
+      '<td class="n"><b>'+Math.round(sim.ev[i])+'</b><div class="meter"><i style="width:'+(sim.ev[i]/mx*100).toFixed(1)+'%"></i></div></td></tr>'; }).join('')+'</tbody>';
+}
+
+function renderMatches(){
+  const br=bracket();
+  $('rndChips').innerHTML = RONDES.map((n,r)=>'<button class="chip" aria-pressed="'+(r===rnd)+'" data-r="'+r+'">'+(r<4?'R'+(r+1):['KF','HF','F'][r-4])+'</button>').join('');
+  const ms = br[rnd].filter(m=>m.a>=0&&m.b>=0), set=new Set(team);
+  const side=(m,p,pw)=>'<button class="side'+(m.w===p?' win':m.w>=0?' lose':'')+(set.has(p)?' mine':'')+'" data-k="'+m.r+':'+m.m+'" data-p="'+p+'"><b>'+esc(players[p].name)+'</b><span>'+players[p].cat+' · '+players[p].avg.toFixed(1)+' · '+pct(pw)+'</span><i style="width:'+(pw*100).toFixed(0)+'%"></i></button>';
+  $('matches').innerHTML = '<h3 class="rnd">'+RONDES[rnd]+'</h3>'+(ms.length? ms.map(m=>{ const pa=sim.baseWin(m.r,m.a,m.b); return '<div class="match">'+side(m,m.a,pa)+side(m,m.b,1-pa)+'</div>'; }).join('') : '<p class="mute">Deze partijen zijn pas bekend als de vorige ronde is ingevuld.</p>');
+}
+
+
+let capt = {}; // ronde -> naam
+const fmtDay = iso=>{ const [y,m,d]=iso.split('-').map(Number); const dt=new Date(y,m-1,d);
+  return dt.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'}); };
+const todayIso = ()=>{ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
+const badge = c=>'<span class="badge b'+c+'">'+c+'</span>';
+function sched(){ const out=[]; (SCHEDULE+'\n'+SCHED_EXTRA).split('\n').forEach(l=>{ const p=l.split('|'); if(p.length<5) return;
+  if (p[3] in byName && p[4] in byName) out.push({date:p[0],sess:p[1],time:p[2],a:byName[p[3]],b:byName[p[4]]}); }); return out; }
+function calcPoints(tm, cp, br){
+  const won={}, lost=new Set(); br.forEach(rs=>rs.forEach(m=>{ if(m.w>=0){ won[m.w]=(won[m.w]||0)+1; lost.add(m.w===m.a?m.b:m.a); } }));
+  let tot=0, cap=0; const perCat={}; for (const c in QUOTA) perCat[c]=0;
+  for (const p of tm){ const w=won[p]||0, pts=PTS[players[p].cat]; let t=0; for(let r=0;r<w;r++){ t+=pts[r]; if(cp[r]===players[p].name){ cap+=(MULT[r]-1)*pts[r]; t+=(MULT[r]-1)*pts[r]; } } tot+=t; perCat[players[p].cat]+=t; }
+  return {won, lost, tot, cap, perCat};
+}
+function renderStand(){
+  const br=bracket();
+  const rows=Object.keys(TEAMS).map(n=>{ const T=TEAMS[n]; const names=store.get('team-'+n,null)||T.team; const tm=names.filter(x=>x in byName).map(x=>byName[x]);
+    const cp=Object.assign({},T.capt,store.get('capt-'+n,{})); if(!tm.length) return {n, empty:true};
+    const c=calcPoints(tm,cp,br), e=teamScore(players,sim,tm).total; return {n, tot:c.tot, cap:c.cap, alive:tm.filter(p=>!c.lost.has(p)).length, size:tm.length, exp:e}; })
+    .sort((a,b)=>(b.empty?-1:b.tot)-(a.empty?-1:a.tot) || (b.exp||0)-(a.exp||0));
+  $('standT').innerHTML='<thead><tr><th>#</th><th>Deelnemer</th><th class="n">Punten</th><th class="n">Aanvoerder</th><th class="n">Nog in toernooi</th><th class="n">Verwacht eindtotaal</th></tr></thead><tbody>'+
+    rows.map((x,i)=>'<tr'+(x.n===who?' class="sel"':'')+'><td>'+(x.empty?'–':i+1)+'</td><td><b>'+esc(x.n)+'</b></td>'+(x.empty?'<td colspan="4" class="mute">ploeg nog niet ingevuld</td>':
+      '<td class="n"><b>'+Math.round(x.tot)+'</b></td><td class="n">'+Math.round(x.cap)+'</td><td class="n">'+x.alive+'/'+x.size+'</td><td class="n">'+Math.round(x.exp).toLocaleString('nl-NL')+'</td>')+'</tr>').join('')+'</tbody>';
+}
+function renderPoints(){
+  const br=bracket(), set=new Set(team), won={}; // per speler aantal gewonnen partijen volgens uitslagen
+  const matchOf={}; br.forEach(rs=>rs.forEach(m=>{ if(m.a>=0&&m.b>=0){ matchOf[m.a+'-'+m.b]=m; matchOf[m.b+'-'+m.a]=m; } if(m.w>=0) won[m.w]=(won[m.w]||0)+1; }));
+  const {lost, tot, cap, perCat} = calcPoints(team, capt, br);
+  const exp = teamScore(players, sim, team).total;
+  $('ptNow').innerHTML=Math.round(tot).toLocaleString('nl-NL')+'<small>punten tot nu toe</small>';
+  $('ptCapt').innerHTML=Math.round(cap).toLocaleString('nl-NL')+'<span>waarvan aanvoerder</span>';
+  $('ptLeft').innerHTML='+'+Math.max(0,Math.round(exp-tot)).toLocaleString('nl-NL')+'<span>nog verwacht erbij</span>';
+  $('ptAlive').innerHTML=team.filter(p=>!lost.has(p)).length+'/'+team.length+'<span>spelers nog in het toernooi</span>';
+  $('ptCats').innerHTML=Object.keys(QUOTA).map(c=>'<div><b>'+Math.round(perCat[c])+'</b><span>'+badge(c)+'categorie</span></div>').join('');
+  const cr=currentRound(br);
+  $('capSel').innerHTML=RONDES.slice(0,Math.min(7,cr+2)).map((n,r)=>{ const opts=team.filter(p=>(won[p]||0)>=r || r>cr).map(p=>players[p].name).sort();
+    return '<label>'+n+' (×'+MULT[r]+')<select data-r="'+r+'"><option value="">Kies aanvoerder</option>'+opts.map(o=>'<option'+(capt[r]===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>'; }).join('');
+  // dagen
+  const ss=sched().filter(g=>set.has(g.a)||set.has(g.b)), byDay={}; ss.forEach(g=>(byDay[g.date]=byDay[g.date]||[]).push(g));
+  const today=todayIso(); let html='';
+  Object.keys(byDay).sort().forEach(day=>{ const so=g=>(g.sess==='Middag'?'0':'1')+(g.time||'99:99'); const gs=byDay[day].sort((x,y)=>so(x).localeCompare(so(y)));
+    let dayPts=0;
+    const rows=gs.map(g=>{ const mine=set.has(g.a)?g.a:g.b, opp=mine===g.a?g.b:g.a, m=matchOf[g.a+'-'+g.b], r=m?m.r:0, pl=players[mine];
+      const both=set.has(g.a)&&set.has(g.b), isCap=capt[r]===pl.name, pts=PTS[pl.cat][r]*(isCap?MULT[r]:1);
+      const st = m&&m.w>=0 ? (m.w===mine?'won':'lost') : '';
+      if (st==='won') dayPts+=pts; if (both && m && m.w>=0 && m.w!==mine){ const op=players[opp]; dayPts+=PTS[op.cat][r]*(capt[r]===op.name?MULT[r]:1); }
+      const pw = m ? (mine===m.a?sim.baseWin(r,m.a,m.b):1-sim.baseWin(r,m.a,m.b)) : 0;
+      const sub = (both?'<span class="tag">beide in je ploeg</span> ':'')+(isCap?'<span class="tag g">aanvoerder</span> ':'')+RONDES[r]+' · '+(st==='won'?'gewonnen':st==='lost'?'verloren':'winkans '+pct(pw));
+      return '<div class="gm '+st+'"><div class="t">'+(g.time||g.sess.toLowerCase())+'</div><div class="who"><b>'+badge(pl.cat)+esc(pl.name)+'</b> <span class="mute">tegen</span> '+badge(players[opp].cat)+esc(players[opp].name)+'<div>'+sub+'</div></div><div class="pts">'+(st==='lost'?'0':(st==='won'?'+':'')+pts)+'<small>'+(st?'punten':'bij winst')+'</small></div></div>'; }).join('');
+    html+='<section class="day'+(day===today?' today':'')+'"><header>'+fmtDay(day)+(day===today?' · vandaag':'')+'<span>'+gs.length+' partij'+(gs.length>1?'en':'')+(dayPts?' · '+dayPts+' punten':'')+'</span></header>'+rows+'</section>'; });
+  // spelers die nog spelen zonder bekende datum
+  const nextUnknown = team.filter(p=>!lost.has(p) && !ss.some(g=>(g.a===p||g.b===p) && (matchOf[g.a+'-'+g.b]||{}).r===(won[p]||0)));
+  if (nextUnknown.length) html+='<section class="day"><header>Nog in te plannen<span>datum volgt zodra de PDC het programma bekendmaakt</span></header>'+nextUnknown.map(p=>{ const r=won[p]||0, pl=players[p];
+    const m=br[r]&&br[r].find(x=>x.a===p||x.b===p), opp=m?(m.a===p?m.b:m.a):-1;
+    return '<div class="gm"><div class="t">'+(r<4?'R'+(r+1):['KF','HF','F'][r-4])+'</div><div class="who"><b>'+badge(pl.cat)+esc(pl.name)+'</b> <span class="mute">tegen</span> '+(opp>=0?badge(players[opp].cat)+esc(players[opp].name):'<span class="mute">winnaar van een andere partij</span>')+'<div>'+RONDES[r]+' · kans om te winnen '+pct(sim.reach[p][r+1]/Math.max(sim.reach[p][r],1e-9))+'</div></div><div class="pts">'+PTS[pl.cat][r]+'<small>bij winst</small></div></div>'; }).join('')+'</section>';
+  $('days').innerHTML=html;
+}
+function renderAll(){ renderHead(); renderTeam(); renderPoints(); renderStand(); renderPlayers(); renderMatches(); }
+
+// events
+$('who').innerHTML = Object.keys(TEAMS).map(n=>'<option'+(n===who?' selected':'')+'>'+esc(n)+'</option>').join('');
+$('who').addEventListener('change',e=>{ who=e.target.value; store.set('who',who); try{ history.replaceState(null,'','#'+who.toLowerCase()); }catch(_){} loadWho(); if(sim) renderAll(); });
+window.addEventListener('hashchange',()=>{ const h=decodeURIComponent(location.hash.slice(1)).toLowerCase(); const m=Object.keys(TEAMS).find(n=>n.toLowerCase()===h); if(m&&m!==who){ who=m; $('who').value=m; loadWho(); if(sim) renderAll(); } });
+document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return;
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+b.dataset.v)); });
+$('catChips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; cat=b.dataset.c; $('q').value=''; renderPlayers(); });
+$('q').addEventListener('input',()=>renderPlayers());
+$('ptab').addEventListener('change',e=>{ const c=e.target.closest('.ck'); if(!c) return; const i=+c.dataset.p, pc=players[i].cat;
+  if (c.checked){ if (team.filter(p=>players[p].cat===pc).length>=QUOTA[pc]){ c.checked=false; $('quota').insertAdjacentHTML('beforeend',' <span class="tag">Categorie '+pc+' is vol: haal eerst iemand weg</span>'); return; } team.push(i); }
+  else team=team.filter(p=>p!==i);
+  saveTeam(); renderHead(); renderTeam(); renderPoints(); renderStand(); renderPlayers(); });
+$('capSel').addEventListener('change',e=>{ const sel=e.target.closest('select'); if(!sel) return; if(sel.value) capt[sel.dataset.r]=sel.value; else delete capt[sel.dataset.r]; const ov=store.get('capt-'+who,{}); ov[sel.dataset.r]=sel.value; store.set('capt-'+who,ov); renderPoints(); renderStand(); });
+$('rndChips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; rnd=+b.dataset.r; renderMatches(); });
+$('matches').addEventListener('click',e=>{ const b=e.target.closest('.side'); if(!b) return; const k=b.dataset.k, n=players[+b.dataset.p].name;
+  if (resNames[k]===n) delete resNames[k]; else resNames[k]=n;
+  // latere uitslagen die niet meer kloppen weghalen
+  const br=bracket(); for (const key in resNames){ const [r,m]=key.split(':').map(Number); const mt=br[r][m]; if (!(mt.a>=0&&mt.b>=0) || ![mt.a,mt.b].includes(byName[resNames[key]])) delete resNames[key]; }
+  store.set('results', resNames); renderMatches(); renderPoints(); $('status').textContent='Uitslag aangepast. Druk op Herbereken om de kansen bij te werken.'; });
+$('recalc').addEventListener('click',compute); $('recalc2').addEventListener('click',()=>{ adv=null; compute(); });
+const showCfg=()=>{ $('kS').value=cfg.k; $('sdS').value=cfg.sd; $('oS').value=cfg.orakel; $('stS').value=cfg.stage; $('qS').value=cfg.qual;
+  $('kV').textContent='('+cfg.k.toFixed(3)+')'; $('sdV').textContent='(± '+cfg.sd.toFixed(2)+' punt gemiddelde)';
+  $('oV').textContent='('+Math.round(cfg.orakel*100)+'%)'; $('stV').textContent='('+Math.round(cfg.stage*100)+'% van het gemeten verschil)'; $('qV').textContent='(−'+cfg.qual.toFixed(2)+' punt)'; };
+[['oS','orakel'],['stS','stage'],['qS','qual']].forEach(([id,key])=>$(id).addEventListener('input',e=>{ cfg[key]=+e.target.value; store.set('cfg',cfg); showCfg(); }));
+$('kS').addEventListener('input',e=>{ cfg.k=+e.target.value; store.set('cfg',cfg); showCfg(); });
+$('sdS').addEventListener('input',e=>{ cfg.sd=+e.target.value; store.set('cfg',cfg); showCfg(); });
+$('reset').addEventListener('click',()=>{ adv=null; cfg=Object.assign({},DEF); store.set('cfg',cfg); showCfg(); compute(); });
+showCfg(); compute();
+window.recompute = compute;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+ "Mark": {
+  "team": ["Luke Littler", "Gerwyn Price", "Michael van Gerwen", "Jonny Clayton", "Ross Smith", "Nathan Aspinall", "Jermaine Wattimena", "Chris Dobey", "Luke Woodhouse", "Rob Cross", "Niels Zonneveld", "Joe Cullen", "Karel Sedlacek", "Justin Hood", "Kim Huybrechts", "Cristo Reyes", "Derek Coulson", "Mal Cuming", "Brody Klinge", "Greg Ritchie"],
+  "capt": {"0": "Karel Sedlacek"}
+ },
+ "Swen": {
+  "team": ["Luke Littler", "Gerwyn Price", "Luke Humphries", "Ross Smith", "Stephen Bunting", "Kevin Doets", "Martin Schindler", "Luke Woodhouse", "Jermaine Wattimena", "Dirk van Duijvenbode", "Cameron Menzies", "William O'Connor", "Mike De Decker", "Justin Hood", "Sebastian Bialecki", "Tommy Morris", "Kam Weng Cheng", "Stef Kosters", "Anton Ostlund", "Greg Ritchie"],
+  "capt": {}
+ },
+ "Jesse": {
+  "team": ["Luke Littler", "Gian van Veen", "Michael van Gerwen", "Ross Smith", "Nathan Aspinall", "Kevin Doets", "Martin Schindler", "Danny Noppert", "Luke Woodhouse", "Damon Heta", "Dirk van Duijvenbode", "Rob Cross", "Ricardo Pietreczko", "Peter Wright", "Michael Smith", "Ricky Evans", "Nitin Kumar", "David Munyua", "Motomu Sakai", "Adam Sevada"],
+  "capt": {}
+ },
+ "Niels": {
+  "team": ["Luke Littler", "Gian van Veen", "Michael van Gerwen", "Jonny Clayton", "Wessel Nijman", "Kevin Doets", "Martin Schindler", "Danny Noppert", "Luke Woodhouse", "Dirk van Duijvenbode", "Rob Cross", "Niels Zonneveld", "Gabriel Clemens", "Raymond van Barneveld", "Scott Williams", "Mensur Suljovic", "Cam Crabtree", "Daniel Larsson", "David Munyua", "Paolo Nebrida"],
+  "capt": {}
+ }
+}
