@@ -19,4 +19,5 @@ Open `teams.json`, klik op het potloodje en pas `capt` aan. Ronde 1 is `"0"`, ro
 
     "capt": {"0": "Karel Sedlacek", "1": "Luke Littler"}
 
+
 Klik **Commit changes**; binnen een minuut staat het online.
