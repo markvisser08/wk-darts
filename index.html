@@ -214,7 +214,10 @@ tr.sel td{background:color-mix(in srgb,var(--green) 9%,transparent)}
 <script>
 var TEAMS = {};
 // gegevens laden: teams.json (ploegen en aanvoerders) en results.json (uitslagen, automatisch bijgewerkt)
-async function loadJSON(f){ const r = await fetch(f+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(f+': '+r.status); return r.json(); }
+// eerst rechtstreeks uit de repository (meteen actueel), anders de kopie naast de pagina
+const RAW = 'https://raw.githubusercontent.com/markvisser08/wk-darts/main/';
+async function get(u){ const r = await fetch(u+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(u+': '+r.status); return r.json(); }
+async function loadJSON(f){ try { return await get(RAW+f); } catch(e) { return get(f); } }
 async function loadResults(){ try { const j = await loadJSON('results.json'); WINS = j.wins||{}; UPDATED = j.updated||''; SCHED_EXTRA = j.schedule||''; } catch(e){ UPDATED = 'uitslagen konden niet geladen worden'; } }
 Promise.all([loadResults(), loadJSON('teams.json').then(t=>{ TEAMS=t; }).catch(()=>{ TEAMS={'Mark':{team:[],capt:{}}}; })]).then(app);
 // elke 10 minuten kijken of er nieuwe uitslagen zijn
