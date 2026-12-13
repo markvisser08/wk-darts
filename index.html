@@ -267,7 +267,7 @@ function compute(){
   }, 30);
 }
 function loadWho(){ const T=TEAMS[who]||{team:[],capt:{}};
-  teamNames = store.get('team-'+who, null) || T.team; team = teamNames.filter(n=>n in byName).map(n=>byName[n]);
+  { const own=store.get('team-'+who, null); teamNames = (Array.isArray(own) && own.length) ? own : T.team; } team = teamNames.filter(n=>n in byName).map(n=>byName[n]);
   capt = Object.assign({}, T.capt, store.get('capt-'+who, {})); }
 function saveTeam(){ teamNames = team.map(i=>players[i].name); store.set('team-'+who, teamNames); }
 
@@ -346,7 +346,7 @@ function calcPoints(tm, cp, br){
 }
 function renderStand(){
   const br=bracket();
-  const rows=Object.keys(TEAMS).map(n=>{ const T=TEAMS[n]; const names=store.get('team-'+n,null)||T.team; const tm=names.filter(x=>x in byName).map(x=>byName[x]);
+  const rows=Object.keys(TEAMS).map(n=>{ const T=TEAMS[n]; const own=store.get('team-'+n,null), names=(Array.isArray(own)&&own.length)?own:T.team; const tm=names.filter(x=>x in byName).map(x=>byName[x]);
     const cp=Object.assign({},T.capt,store.get('capt-'+n,{})); if(!tm.length) return {n, empty:true};
     const c=calcPoints(tm,cp,br), e=teamScore(players,sim,tm).total; return {n, tot:c.tot, cap:c.cap, alive:tm.filter(p=>!c.lost.has(p)).length, size:tm.length, exp:e}; })
     .sort((a,b)=>(b.empty?-1:b.tot)-(a.empty?-1:a.tot) || (b.exp||0)-(a.exp||0));
