@@ -13,6 +13,7 @@ De uitslagen in `results.json` worden na elke speelsessie automatisch bijgewerkt
 Na een minuut staat de site op `https://JOUWGEBRUIKERSNAAM.github.io/wk-darts/`.
 Eigen link per deelnemer: zet `#mark`, `#swen`, `#jesse` of `#niels` achter het adres.
 
+
 ## Aanvoerder doorgeven
 
 Open `teams.json`, klik op het potloodje en pas `capt` aan. Ronde 1 is `"0"`, ronde 2 is `"1"`, enzovoort tot de finale (`"6"`):
