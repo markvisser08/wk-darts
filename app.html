@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scorito darts planner</title>
+<meta name="claude:search" content="Planner voor de Scorito Dartsmanager bij het WK darts 2026/27, met een puntentelling van je eigen ploeg en een overzicht per speeldag. Berekent met een vormmodel en duizenden toernooisimulaties winkansen per speler en stelt de ploeg van 20 darters met de meeste verwachte punten samen, inclusief aanvoerdersadvies per ronde. Uitslagen invoeren en herberekenen kan tijdens het toernooi. Donker scorebord-ontwerp met rode en groene accenten.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: scherp, sportief, praktisch — een tool die je tijdens het toernooi openhoudt
+   IDEA: het tv-scorebord van de oche: zwart bord, krijtwitte cijfers, rood en groen van de segmenten
+   PICTURE: de ploeg zelf als scorebord met het verwachte puntentotaal groot erboven
+   COLOUR and TYPE: bordzwart + sisal-licht, segmentrood als accent, segmentgroen voor kansen; Barlow Condensed + Inter
+   LAYOUT: zwarte kopband met totaal, tabbladen, één kolom tot 1100px, tabellen die op de telefoon stapelen */
+:root{color-scheme:light;--bg:#f4f1ea;--card:#fff;--ink:#141414;--mute:#62605a;--line:#dcd6c8;--red:#c4122f;--green:#0b7a45;--board:#101112;--chalk:#f3efe4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c0d0e;--card:#16181a;--ink:#ece8df;--mute:#9a978f;--line:#2a2c2e;--red:#ff4b5c;--green:#3ccf86}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c0d0e;--card:#16181a;--ink:#ece8df;--mute:#9a978f;--line:#2a2c2e;--red:#ff4b5c;--green:#3ccf86}
+html,body{background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
+h2{font-size:32px;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,input,select{font:inherit}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn:focus-visible,.chip:focus-visible,.side:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--board);color:var(--chalk);padding:22px 0 0;border-bottom:6px solid var(--red);background-image:repeating-conic-gradient(from 9deg at 108% 50%,#c4122f14 0 18deg,#0b7a4514 18deg 36deg)}
+.top h1{font-size:clamp(34px,6vw,52px);line-height:1.02;margin:0;text-wrap:balance}
+.top .sub{color:#c9c4b8;margin:6px 0 14px;max-width:60ch;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+select.who{min-height:44px;font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;padding:0 12px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff14;color:#fff}
+select.who option{color:#111}
+.score{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;padding-bottom:20px}
+.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:clamp(64px,14vw,112px);line-height:.9;color:#fff;font-variant-numeric:tabular-nums}
+.big small{font-size:.32em;color:#c9c4b8;font-weight:600;display:block;letter-spacing:.02em}
+.parts{display:flex;gap:22px;flex-wrap:wrap}
+.parts div{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:30px;font-weight:700;line-height:1}
+.parts span{display:block;font:500 13px Inter;color:#c9c4b8;margin-top:4px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:6px}
+.tab{flex:none;min-height:44px;padding:10px 18px;border:0;border-radius:10px 10px 0 0;background:#ffffff14;color:#ddd8cc;font-weight:600;cursor:pointer}
+.tab[aria-selected=true]{background:var(--red);color:#fff}
+.status{font-size:13px;color:#c9c4b8;min-height:20px;padding-bottom:6px}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1>Scorito Dartsmanager-planner</h1>
+    <p class="sub">WK darts 2026/27 · <label for="who">ploeg van</label> <select id="who" class="who"></select></p>
+    <div class="score">
+      <div class="big num" id="tot">…<small>verwachte punten van je ploeg</small></div>
+      <div class="parts"><div id="pBase">…<span>zonder aanvoerder</span></div><div id="pCapt">…<span>extra via aanvoerder</span></div><div id="pCnt">…<span>spelers gekozen</span></div></div>
+    </div>
+    <div class="status" id="status" role="status">Rekenen…</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-v="ploeg" aria-selected="true">Mijn ploeg</button>
+      <button class="tab" role="tab" data-v="punten" aria-selected="false">Punten en dagen</button>
+      <button class="tab" role="tab" data-v="stand" aria-selected="false">Onderlinge stand</button>
+      <button class="tab" role="tab" data-v="spelers" aria-selected="false">Spelers</button>
+      <button class="tab" role="tab" data-v="schema" aria-selected="false">Schema en uitslagen</button>
+      <button class="tab" role="tab" data-v="model" aria-selected="false">Model</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:26px 0 60px}
+.view{display:none}.view.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 18px}
+.capt{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--green);border-radius:12px;padding:14px 16px;margin:0 0 20px}
+.capt h3{font-size:24px;margin:0 0 4px}
+.capt ol{margin:6px 0 0;padding-left:22px}
+.cat{margin:0 0 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cat header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;padding:10px 14px;background:var(--board);color:var(--chalk)}
+.cat header b{font:700 26px "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.cat header span{font-size:13px;color:#c9c4b8}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:10px 14px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .nm{font-weight:600}
+.row .ev{font:700 26px "Barlow Condensed","Arial Narrow",sans-serif;text-align:right;grid-row:span 2;align-self:center;font-variant-numeric:tabular-nums}
+.row .ev small{display:block;font:500 12px Inter;color:var(--mute)}
+.row .info{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);margin-left:4px;white-space:nowrap}
+.tag.g{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.empty{padding:12px 14px;color:var(--mute);font-size:14px}
+</style>
+<main class="wrap">
+<section class="view on" id="v-ploeg">
+  <h2>Jouw ploeg</h2>
+  <p class="mute">De ploeg zoals hij in Scorito staat, met per speler de verwachte punten en kansen. Kies bovenaan wiens ploeg je wilt zien.</p>
+  <p class="small mute" id="noTeam" hidden></p>
+  <div class="capt" id="capt"></div>
+  <div id="teamList"></div>
+</section>
+
+<style>
+.ptot{display:flex;flex-wrap:wrap;gap:14px 30px;align-items:flex-end;background:var(--board);color:var(--chalk);border-radius:12px;padding:16px 18px;margin:0 0 14px}
+.ptot .big{font-size:clamp(56px,12vw,88px)}
+.cats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 18px}
+.cats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.cats b{display:block;font:700 24px "Barlow Condensed","Arial Narrow",sans-serif}
+.cats>div>span{font-size:12px;color:var(--mute)}
+@media(max-width:480px){.cats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cap{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 20px}
+.cap label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+.cap select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px}
+.day{margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.day>header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 14px;background:color-mix(in srgb,var(--line) 40%,transparent);font-weight:600}
+.day>header span{font-weight:500;color:var(--mute);font-size:14px}
+.day.today{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.gm{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:2px 12px;padding:9px 14px;border-top:1px solid var(--line);align-items:center}
+.gm:first-of-type{border-top:0}
+.gm .t{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.gm .who b{font-weight:600}
+.gm .who div{font-size:13px;color:var(--mute)}
+.gm .pts{font:700 22px "Barlow Condensed","Arial Narrow",sans-serif;text-align:right;white-space:nowrap}
+.gm .pts small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.gm.lost .pts{color:var(--mute)}.gm.won .pts{color:var(--green)}
+.badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font:700 13px Inter,sans-serif;color:#fff;margin-right:4px;vertical-align:1px}
+.bA{background:#c4122f}.bB{background:#2457c5}.bC{background:#0b7a45}.bD{background:#d9730d}.bE{background:#7a3fb8}.bF{background:#5b6168}
+</style>
+<section class="view" id="v-punten">
+  <h2>Jouw punten</h2>
+  <p class="mute">Berekend met de ploeg uit Mijn ploeg en de uitslagen tot nu toe. Klopt je E- en F-selectie niet met Scorito, pas hem dan aan bij Spelers. Vul per ronde je aanvoerder in, anders telt de bonus niet mee.</p>
+  <div class="ptot"><div class="big num" id="ptNow">0<small>punten tot nu toe</small></div><div class="parts"><div id="ptCapt">0<span>waarvan aanvoerder</span></div><div id="ptLeft">0<span>nog verwacht erbij</span></div><div id="ptAlive">0<span>spelers nog in het toernooi</span></div></div></div>
+  <div class="cats" id="ptCats"></div>
+  <h3 class="rnd" style="margin-top:6px">Aanvoerder per ronde</h3>
+  <div class="cap" id="capSel"></div>
+  <h3 class="rnd">Per dag</h3>
+  <div id="days"></div>
+</section>
+
+<style>
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:44px;min-width:44px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=search]{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;flex:1 1 200px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600;background:color-mix(in srgb,var(--line) 35%,transparent)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:color-mix(in srgb,var(--green) 9%,transparent)}
+.ck{width:24px;height:24px;accent-color:var(--green)}
+.meter{height:6px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--green)}
+.quota{font-size:14px;margin:0 0 10px}
+.scroll{overflow-x:auto;border-radius:12px}
+#ptab{min-width:760px}
+</style>
+<section class="view" id="v-spelers">
+  <h2>Alle 128 spelers</h2>
+  <p class="mute">Vink spelers aan om je eigen ploeg te maken: 3 uit A, B, C en D, 4 uit E en F. Verwachte punten zijn zonder aanvoerder.</p>
+  <div class="bar"><div class="chips" id="catChips"></div><input type="search" id="q" placeholder="Zoek speler" aria-label="Zoek speler"></div>
+  <p class="quota" id="quota"></p>
+  <div class="scroll"><table id="ptab"></table></div>
+</section>
+
+<style>
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:0 0 10px}
+.side{min-height:52px;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;position:relative;overflow:hidden}
+.side b{display:block;font-weight:600;overflow-wrap:anywhere}
+.side span{font-size:13px;color:var(--mute)}
+.side.win{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+.side.lose{opacity:.5}
+.side.mine b::after{content:" · in ploeg";font-weight:500;font-size:12px;color:var(--red)}
+.side i{position:absolute;left:0;bottom:0;height:3px;background:var(--green)}
+.rnd{margin:22px 0 8px;font-size:26px}
+</style>
+<section class="view" id="v-schema">
+  <h2>Schema en uitslagen</h2>
+  <p class="mute">Tik tijdens het toernooi op de winnaar van elke partij en druk op Herbereken: alle kansen, het advies en de aanvoerderskeuze worden dan opnieuw berekend. Nog een keer tikken maakt het ongedaan.</p>
+  <div class="bar"><button class="btn pri" id="recalc">Herbereken met uitslagen</button><div class="chips" id="rndChips"></div></div>
+  <div id="matches"></div>
+</section>
+
+<style>
+.set{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 18px;display:grid;gap:14px}
+.set label{display:grid;gap:4px;font-weight:600}
+.set input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.prose p,.prose li{max-width:68ch}
+</style>
+<section class="view" id="v-stand">
+  <h2>Onderlinge stand</h2>
+  <p class="mute">Punten tot nu toe volgens de uitslagen en de aanvoerders per ronde. Verwacht eindtotaal komt uit de simulatie van de rest van het toernooi.</p>
+  <div class="scroll"><table id="standT"></table></div>
+  <p class="small mute">Eigen link per deelnemer: zet #mark, #swen, #jesse of #niels achter de link van deze pagina.</p>
+</section>
+
+<section class="view prose" id="v-model">
+  <h2>Hoe het model rekent</h2>
+  <ol>
+    <li><b>Sterkte.</b> Basis is het 90-dagen-gemiddelde uit de formranking. Dat wordt deels bijgestuurd naar het seizoensgemiddelde van 2026 bij Darts Orakel; spelers buiten hun top 50 krijgen daar een geschatte waarde. Bekende stage-spelers krijgen een bonus omdat ze op tv hoger gooien dan op de vloer (Littler ongeveer +4, Van Gerwen, Wright en Michael Smith ongeveer +2, Cullen +1,5). Kwalificanten, die zelden op het podium staan, krijgen een kleine aftrek. Per gesimuleerd toernooi krijgt iedereen daarnaast een willekeurige afwijking, omdat vorm op het WK nooit precies gelijk is aan de cijfers.</li>
+    <li><b>Partij.</b> Het verschil in gemiddelde bepaalt de kans op een leg, met voordeel voor wie begint. Daaruit volgen sets (eerst naar 3 legs) en de partij: best of 5 sets in ronde 1 en 2, best of 7 in ronde 3 en 4, 9 in de kwartfinale, 11 in de halve finale en 13 in de finale.</li>
+    <li><b>Toernooi.</b> De echte loting wordt duizenden keren uitgespeeld. Zo weet het model per speler hoe vaak hij elke ronde wint en hoeveel Scorito-punten dat oplevert.</li>
+    <li><b>Ploeg.</b> Twee spelers die elkaar in ronde 1 treffen, kunnen nooit allebei punten pakken. Dat zit al in de simulatie: het model kiest ze alleen samen als hun verwachte punten opgeteld meer zijn dan wat een alternatief oplevert. Daarna probeert het ruilen per categorie, waarbij ook de aanvoerder meetelt (×3 in ronde 1–4, ×4 vanaf de kwartfinale).</li>
+  </ol>
+  <div class="set">
+    <label for="kS">Hoe zwaar telt vorm <span class="mute small" id="kV"></span><input type="range" id="kS" min="0.04" max="0.12" step="0.005"></label>
+    <label for="sdS">Onzekerheid in vorm <span class="mute small" id="sdV"></span><input type="range" id="sdS" min="0" max="3" step="0.25"></label>
+    <label for="oS">Gewicht seizoensgemiddelde Darts Orakel <span class="mute small" id="oV"></span><input type="range" id="oS" min="0" max="1" step="0.1"></label>
+    <label for="stS">Gewicht stage-bonus <span class="mute small" id="stV"></span><input type="range" id="stS" min="0" max="1" step="0.1"></label>
+    <label for="qS">Aftrek kwalificanten <span class="mute small" id="qV"></span><input type="range" id="qS" min="0" max="3" step="0.25"></label>
+    <div class="bar" style="margin:0"><button class="btn pri" id="recalc2">Herbereken</button><button class="btn" id="reset">Standaard herstellen</button></div>
+  </div>
+  <p class="small mute">Bronnen: formranking van @dart.statistics (90 dagen, door de maker gemarkeerd als deels met AI gemaakt), seizoensgemiddelden 2026 van Darts Orakel (top 50), stage-verschillen uit een Darts Orakel-analyse van september 2024. Uitslagen worden na elke speelsessie automatisch bijgewerkt; zelf ingevoerde uitslagen gaan voor. Waarden met * waren op de screenshot onleesbaar en zijn geschat uit de buren in de lijst. Loting via Sporting Life, Scorito-categorieën en puntentabel via pouletips.nl; controleer die in de Dartsmanager zelf. Het model kijkt alleen naar vorm, niet naar ervaring op het WK, plaatsing of bookmakerskansen.</p>
+</section>
+</main>
+
+<script>
+// Gegevens: 90-dagen formranking (@dart.statistics), loting WK 2026/27, Scorito-categorieën (pouletips.nl)
+const FORM = `Luke Littler|100.44
+Luke Humphries|99.78
+Wessel Nijman|98.73
+Gerwyn Price|98.43
+Chris Dobey|97.97
+Luke Woodhouse|97.90
+Nathan Aspinall|97.50
+Danny Noppert|96.87
+Kevin Doets|96.75
+Rob Cross|96.62
+Jonny Clayton|96.55
+Ross Smith|96.55
+Jermaine Wattimena|96.50
+James Wade|96.43
+Gian van Veen|96.37
+Michael van Gerwen|96.23
+Gary Anderson|96.17
+Niels Zonneveld|96.04
+Stephen Bunting|96.01
+Cristo Reyes|95.69
+Martin Schindler|95.66
+Krzysztof Ratajski|95.46
+Ryan Searle|95.46
+Scott Williams|95.38
+William O'Connor|95.37
+Justin Hood|95.00*
+Bradley Brooks|94.70*
+Josh Rock|94.39
+Niko Springer|94.34
+Tommy Morris|94.00*
+Tom Sykes|94.00*
+Alan Soutar|93.75*
+Karel Sedlacek|93.67
+Damon Heta|93.66
+Cameron Menzies|93.55
+Dirk van Duijvenbode|93.44
+Archie Self|93.44
+Tom Bissell|93.42
+Callan Rydz|93.36
+Joe Hunt|93.02
+Beau Greaves|92.97
+Derek Coulson|92.84
+Mickey Mansell|92.70
+Ricardo Pietreczko|92.57
+Kim Huybrechts|92.29
+Madars Razma|92.13
+Connor Scutt|92.09
+Mensur Suljovic|92.04
+Mario Vandenbogaerde|91.76
+Ricky Evans|91.59
+Ryan Joyce|91.57
+Keane Barry|91.52
+Jeffrey de Graaf|91.51
+Maik Kuivenhoven|91.46
+Michael Smith|91.21
+Sebastian Bialecki|91.20
+Joe Cullen|91.18
+Henry Coates|91.10*
+Gabriel Clemens|91.00*
+Raymond van Barneveld|90.96*
+Daryl Gurney|90.72
+Brody Klinge|90.71
+Brendan Dolan|90.69
+Jimmy van Schie|90.63
+Charlie Manby|90.51
+Richard Veenstra|90.51
+Jeffrey de Zwaan|90.06
+Andrew Gilding|90.05
+Rusty-Jake Rodriguez|90.01
+Mal Cuming|89.97
+Darryl Pilgrim|89.93
+Paul Krohne|89.91
+Cam Crabtree|89.82
+Mike De Decker|89.76
+Ian White|89.71
+Darius Labanauskas|89.49
+Kaya Baysal|89.41
+Owen Bates|89.26
+Dave Chisnall|89.23
+Daniel Klose|89.06
+Raymond Smith|88.98
+James Hurrell|88.93
+Daniel Larsson|88.90
+Jesus Salate|88.82
+Cor Dekker|88.75
+Rob Owen|88.17
+Peter Wright|87.94
+Ritchie Edhouse|87.62
+Alexander Merkx|87.53
+Adam Gawlas|87.45*
+Anton Ostlund|87.40*
+Adam Sevada|87.34*
+Christian Kist|86.84
+Man Lok Leung|86.77
+Carl Wilson|86.75*
+Jamai van den Herik|86.72
+Greg Ritchie|86.68
+Jim Long|86.61
+Ryuta Arihara|86.59
+Paolo Nebrida|86.53
+Jack Drayton|86.47
+Max Hopp|86.35
+Lukas Wenig|86.26
+Stef Kosters|86.11
+Motomu Sakai|85.72
+Fred Krueger|85.65
+Ben Robb|84.90
+Jurjen van der Velde|84.20
+David Munyua|83.67
+David Cameron|83.44
+Christian Perez|83.26
+Andras Borbely|83.16
+Dawid Herberg|83.01
+Haruki Muramatsu|82.90
+Jose Marques|81.95
+David Fidler|81.70
+Lok Yin Lee|81.34
+Nitin Kumar|80.98
+Gary Mawson|80.82
+Gemma Hayter|79.72
+Fallon Sherrock|79.71
+Kam Weng Cheng|79.69*
+Rudie van Staden|78.67*
+Leon Weber|78.60*
+Lisa Ashton|78.59
+Lihao Wen|78.54
+Brayden Hall|77.78
+Vicky Pruim|70.47`;
+
+// Loting in bracketvolgorde (opeenvolgende winnaars spelen tegen elkaar)
+const DRAW = `Luke Littler|Christian Kist
+Maik Kuivenhoven|Adam Sevada
+Joe Cullen|Tommy Morris
+Scott Williams|Jeffrey de Zwaan
+Chris Dobey|Cor Dekker
+Ian White|Kam Weng Cheng
+Kevin Doets|Dawid Herberg
+Connor Scutt|Carl Wilson
+James Wade|Beau Greaves
+Gabriel Clemens|Mal Cuming
+Cameron Menzies|Jack Drayton
+Jeffrey de Graaf|David Fidler
+Nathan Aspinall|Jimmy van Schie
+Callan Rydz|Kaya Baysal
+Rob Cross|Derek Coulson
+Ricardo Pietreczko|Daniel Klose
+Luke Humphries|Owen Bates
+Bradley Brooks|Paul Krohne
+William O'Connor|Lihao Wen
+Ritchie Edhouse|Darius Labanauskas
+Josh Rock|Adam Gawlas
+James Hurrell|Charlie Manby
+Jermaine Wattimena|Jesus Salate
+Ricky Evans|Darryl Pilgrim
+Jonny Clayton|Joe Hunt
+Cristo Reyes|Archie Self
+Andrew Gilding|Lok Yin Lee
+Kim Huybrechts|Haruki Muramatsu
+Martin Schindler|Mario Vandenbogaerde
+Karel Sedlacek|David Munyua
+Krzysztof Ratajski|Jim Long
+Sebastian Bialecki|Christian Perez
+Gian van Veen|Fred Krueger
+Peter Wright|Henry Coates
+Daryl Gurney|Andras Borbely
+Mensur Suljovic|Stef Kosters
+Danny Noppert|Brayden Hall
+Justin Hood|Daniel Larsson
+Gary Anderson|Jurjen van der Velde
+Michael Smith|Brody Klinge
+Ross Smith|Rusty-Jake Rodriguez
+Rob Owen|David Cameron
+Niels Zonneveld|Gary Mawson
+Madars Razma|Paolo Nebrida
+Stephen Bunting|Motomu Sakai
+Lukas Wenig|Vicky Pruim
+Dirk van Duijvenbode|Rudie van Staden
+Raymond van Barneveld|Gemma Hayter
+Gerwyn Price|Raymond Smith
+Alan Soutar|Alexander Merkx
+Niko Springer|Tom Bissell
+Brendan Dolan|Ryuta Arihara
+Ryan Searle|Tom Sykes
+Mickey Mansell|Cam Crabtree
+Luke Woodhouse|Ben Robb
+Richard Veenstra|Man Lok Leung
+Michael van Gerwen|Jose Marques
+Keane Barry|Fallon Sherrock
+Ryan Joyce|Leon Weber
+Mike De Decker|Nitin Kumar
+Wessel Nijman|Jamai van den Herik
+Max Hopp|Greg Ritchie
+Damon Heta|Anton Ostlund
+Dave Chisnall|Lisa Ashton`;
+
+const CATS = {
+A: "Luke Littler, Luke Humphries, Gerwyn Price, Michael van Gerwen, Gian van Veen",
+B: "Ross Smith, Gary Anderson, James Wade, Jonny Clayton, Kevin Doets, Nathan Aspinall, Stephen Bunting, Wessel Nijman",
+C: "Luke Woodhouse, Chris Dobey, Danny Noppert, Jermaine Wattimena, Josh Rock, Krzysztof Ratajski, Martin Schindler, Ryan Searle",
+D: "Dirk van Duijvenbode, Andrew Gilding, Cameron Menzies, Damon Heta, Daryl Gurney, Dave Chisnall, Joe Cullen, Niels Zonneveld, Niko Springer, Rob Cross, Ryan Joyce, Tom Sykes, William O'Connor",
+E: "Justin Hood, Adam Gawlas, Alan Soutar, Alexander Merkx, Archie Self, Beau Greaves, Bradley Brooks, Brendan Dolan, Callan Rydz, Charlie Manby, Christian Kist, Connor Scutt, Cristo Reyes, Darius Labanauskas, Darryl Pilgrim, Gabriel Clemens, Henry Coates, Ian White, James Hurrell, Jeffrey de Graaf, Jim Long, Jimmy van Schie, Joe Hunt, Jurjen van der Velde, Karel Sedlacek, Keane Barry, Kim Huybrechts, Lukas Wenig, Madars Razma, Maik Kuivenhoven, Mario Vandenbogaerde, Max Hopp, Mensur Suljovic, Michael Smith, Mickey Mansell, Mike De Decker, Owen Bates, Peter Wright, Raymond van Barneveld, Ricardo Pietreczko, Richard Veenstra, Ricky Evans, Ritchie Edhouse, Rob Owen, Scott Williams, Sebastian Bialecki, Tom Bissell, Tommy Morris",
+F: "Anton Ostlund, Adam Sevada, Andras Borbely, Ben Robb, Brayden Hall, Brody Klinge, Cam Crabtree, Carl Wilson, Christian Perez, Cor Dekker, Daniel Klose, Daniel Larsson, David Cameron, David Fidler, David Munyua, Dawid Herberg, Derek Coulson, Fallon Sherrock, Fred Krueger, Gary Mawson, Gemma Hayter, Greg Ritchie, Haruki Muramatsu, Jack Drayton, Jamai van den Herik, Jeffrey de Zwaan, Jesus Salate, Jose Marques, Kam Weng Cheng, Kaya Baysal, Leon Weber, Lihao Wen, Lisa Ashton, Lok Yin Lee, Mal Cuming, Man Lok Leung, Motomu Sakai, Nitin Kumar, Paolo Nebrida, Paul Krohne, Raymond Smith, Rudie van Staden, Rusty-Jake Rodriguez, Ryuta Arihara, Stef Kosters, Vicky Pruim"
+};
+const SEEDS = {"Luke Littler":1,"Gian van Veen":2,"Gerwyn Price":3,"Luke Humphries":4,"Jonny Clayton":5,"Michael van Gerwen":6,"Ross Smith":7,"James Wade":8,"Nathan Aspinall":9,"Stephen Bunting":10,"Wessel Nijman":11,"Martin Schindler":12,"Josh Rock":13,"Ryan Searle":14,"Danny Noppert":15,"Chris Dobey":16,"Kevin Doets":17,"Gary Anderson":18,"Luke Woodhouse":19,"Jermaine Wattimena":20,"Krzysztof Ratajski":21,"Damon Heta":22,"Dirk van Duijvenbode":23,"Rob Cross":24,"Cameron Menzies":25,"Niels Zonneveld":26,"Ryan Joyce":27,"Andrew Gilding":28,"William O'Connor":29,"Niko Springer":30,"Daryl Gurney":31,"Joe Cullen":32};
+
+// Darts Orakel, seizoensgemiddelde 2026 (alle toernooien, top 50, opgehaald 10-12-2026)
+const ORAKEL = {"Luke Littler":101.23,"Luke Humphries":99.78,"Gerwyn Price":98.42,"Gary Anderson":98.15,"Wessel Nijman":97.36,"Chris Dobey":97.34,"Michael van Gerwen":96.33,"Ross Smith":96.06,"Kevin Doets":95.93,"Rob Cross":95.90,"Nathan Aspinall":95.81,"Jonny Clayton":95.55,"Gian van Veen":95.53,"Dirk van Duijvenbode":95.25,"Stephen Bunting":95.15,"Luke Woodhouse":95.15,"James Wade":95.09,"Danny Noppert":94.81,"Ryan Searle":94.77,"Justin Hood":94.63,"Krzysztof Ratajski":94.59,"Josh Rock":94.45,"Niels Zonneveld":94.23,"Damon Heta":94.13,"Jermaine Wattimena":94.02,"Martin Schindler":93.99,"Cristo Reyes":93.97,"William O'Connor":93.57,"Joe Cullen":93.37,"Karel Sedlacek":93.16,"Alan Soutar":93.13,"Jeffrey de Graaf":93.01,"Connor Scutt":92.91,"Kim Huybrechts":92.81,"Cameron Menzies":92.78,"Richard Veenstra":92.74,"Andrew Gilding":92.62,"Callan Rydz":92.58,"Tom Bissell":92.49,"Derek Coulson":92.40,"Tom Sykes":92.35,"Niko Springer":92.15,"Bradley Brooks":92.03,"Mensur Suljovic":92.02,"Mickey Mansell":91.94,"Sebastian Bialecki":91.92,"Keane Barry":91.90,"Gabriel Clemens":91.72,"Daryl Gurney":91.64};
+const ORAKEL_MIN = 91.64; // laagste waarde in de top 50
+
+// Bekende stage-spelers: hoeveel hoger hun gemiddelde op tv ligt dan op de vloer (Darts Orakel-analyse, sept. 2024)
+const STAGE = {"Luke Littler":4,"Michael van Gerwen":2,"Peter Wright":2,"Michael Smith":2,"Joe Cullen":1.5};
+
+
+// Speelschema (Nederlandse tijd): datum|sessie|tijd|speler|speler. Ronde 1 via pouletips.nl
+const SCHEDULE = `2026-12-11|Avond|20:20|Joe Cullen|Tommy Morris
+2026-12-11|Avond|21:10|Max Hopp|Greg Ritchie
+2026-12-11|Avond|22:15|Luke Littler|Christian Kist
+2026-12-11|Avond|23:15|Jeffrey de Graaf|David Fidler
+2026-12-12|Middag|13:45|Scott Williams|Jeffrey de Zwaan
+2026-12-12|Middag|14:45|Cameron Menzies|Jack Drayton
+2026-12-12|Middag|15:45|Callan Rydz|Kaya Baysal
+2026-12-12|Middag|16:45|Wessel Nijman|Jamai van den Herik
+2026-12-12|Avond|20:15|Maik Kuivenhoven|Adam Sevada
+2026-12-12|Avond|21:45|Niels Zonneveld|Gary Mawson
+2026-12-12|Avond|22:15|James Wade|Beau Greaves
+2026-12-12|Avond|23:15|Gabriel Clemens|Mal Cuming
+2026-12-13|Middag|13:45|Ian White|Kam Weng Cheng
+2026-12-13|Middag|14:45|Connor Scutt|Carl Wilson
+2026-12-13|Middag|15:45|Andrew Gilding|Lok Yin Lee
+2026-12-13|Middag|16:45|Chris Dobey|Cor Dekker
+2026-12-13|Avond||Gian van Veen|Fred Krueger
+2026-12-13|Avond|20:15|Madars Razma|Paolo Nebrida
+2026-12-13|Avond|21:15|Lukas Wenig|Vicky Pruim
+2026-12-13|Avond|23:15|Gary Anderson|Jurjen van der Velde
+2026-12-14|Avond|20:15|Kim Huybrechts|Haruki Muramatsu
+2026-12-14|Avond|21:15|Rob Cross|Derek Coulson
+2026-12-14|Avond|22:15|Ross Smith|Rusty-Jake Rodriguez
+2026-12-14|Avond|23:15|Michael Smith|Brody Klinge
+2026-12-15|Middag||Justin Hood|Daniel Larsson
+2026-12-15|Middag||Daryl Gurney|Andras Borbely
+2026-12-15|Middag||Alan Soutar|Alexander Merkx
+2026-12-15|Middag||Ryan Searle|Tom Sykes
+2026-12-15|Avond||Cristo Reyes|Archie Self
+2026-12-15|Avond||James Hurrell|Charlie Manby
+2026-12-15|Avond||Jonny Clayton|Joe Hunt
+2026-12-15|Avond||Damon Heta|Anton Ostlund
+2026-12-16|Middag||Sebastian Bialecki|Christian Perez
+2026-12-16|Middag||Rob Owen|David Cameron
+2026-12-16|Middag||Kevin Doets|Dawid Herberg
+2026-12-16|Middag||Josh Rock|Adam Gawlas
+2026-12-16|Avond||Karel Sedlacek|David Munyua
+2026-12-16|Avond||Raymond van Barneveld|Gemma Hayter
+2026-12-16|Avond||Luke Humphries|Owen Bates
+2026-12-16|Avond||Niko Springer|Tom Bissell
+2026-12-17|Middag||Mensur Suljovic|Stef Kosters
+2026-12-17|Middag||Ritchie Edhouse|Darius Labanauskas
+2026-12-17|Middag||Dirk van Duijvenbode|Rudie van Staden
+2026-12-17|Middag||Stephen Bunting|Motomu Sakai
+2026-12-17|Avond||Bradley Brooks|Paul Krohne
+2026-12-17|Avond||Jermaine Wattimena|Jesus Salate
+2026-12-17|Avond||Gerwyn Price|Raymond Smith
+2026-12-17|Avond||Ricky Evans|Darryl Pilgrim
+2026-12-18|Middag||Brendan Dolan|Ryuta Arihara
+2026-12-18|Middag||Ryan Joyce|Leon Weber
+2026-12-18|Middag||Peter Wright|Henry Coates
+2026-12-18|Middag||Martin Schindler|Mario Vandenbogaerde
+2026-12-18|Avond||Mickey Mansell|Cam Crabtree
+2026-12-18|Avond||Keane Barry|Fallon Sherrock
+2026-12-18|Avond||Michael van Gerwen|Jose Marques
+2026-12-18|Avond||William O'Connor|Lihao Wen
+2026-12-19|Middag||Richard Veenstra|Man Lok Leung
+2026-12-19|Middag||Dave Chisnall|Lisa Ashton
+2026-12-19|Middag||Krzysztof Ratajski|Jim Long
+2026-12-19|Middag||Danny Noppert|Brayden Hall
+2026-12-19|Avond||Mike De Decker|Nitin Kumar
+2026-12-19|Avond||Ricardo Pietreczko|Daniel Klose
+2026-12-19|Avond||Nathan Aspinall|Jimmy van Schie
+2026-12-19|Avond||Luke Woodhouse|Ben Robb`;
+var SCHED_EXTRA = ""; // latere rondes, uit results.json (veld "schedule")
+
+
+
+// Mijn vaste spelers A t/m D (zo ingevuld in Scorito)
+const LOCKED = ["Luke Littler","Gerwyn Price","Michael van Gerwen","Jonny Clayton","Ross Smith","Nathan Aspinall","Jermaine Wattimena","Chris Dobey","Luke Woodhouse","Rob Cross","Niels Zonneveld","Joe Cullen"];
+
+// Uitslagen staan in results.json (automatisch bijgewerkt door update.cjs)
+var WINS = {}; var UPDATED = "nog niet bijgewerkt"; // wordt overschreven door results.json
+if (typeof module !== 'undefined') module.exports = {FORM, DRAW, CATS, SEEDS, ORAKEL, ORAKEL_MIN, STAGE, WINS, LOCKED};
+
+</script>
+<script>
+// Model: winkans per partij, toernooisimulatie, Scorito-punten, ploegoptimalisatie
+const PTS = { // per gewonnen partij, ronde 1..7
+  A:[10,15,25,35,50,100,125], B:[15,25,35,50,100,150,180], C:[25,35,50,100,150,180,180],
+  D:[35,50,75,125,180,180,180], E:[50,75,100,150,180,180,180], F:[75,100,150,180,180,180,180]};
+const MULT = [3,3,3,3,4,4,4];
+const SETS = [3,3,4,4,5,6,7]; // sets nodig om te winnen per ronde (Bo5,Bo5,Bo7,Bo7,Bo9,Bo11,Bo13)
+const QUOTA = {A:3,B:3,C:3,D:3,E:4,F:4};
+const RONDES = ['Ronde 1','Ronde 2','Ronde 3','Ronde 4','Kwartfinale','Halve finale','Finale'];
+
+// Sterkte per speler: formranking, deels bijgestuurd naar het seizoensgemiddelde van Darts Orakel,
+// plus stage-bonus voor bekende tv-spelers en een aftrek voor kwalificanten zonder veel podiumervaring
+function setRatings(players, w){
+  const both = players.filter(p=>p.orakel!==null), diff = both.reduce((s,p)=>s+p.form-p.orakel,0)/both.length;
+  players.forEach(p=>{
+    const ork = p.orakel!==null ? p.orakel : Math.min(p.form-diff, ORAKEL_MIN_FALLBACK);
+    p.orakelUsed = ork;
+    p.adj = w.orakel*(ork-p.form) + w.stage*p.stage - (p.qual ? w.qual : 0);
+    p.avg = p.form + p.adj;
+  });
+}
+let ORAKEL_MIN_FALLBACK = 91.64;
+
+// Uitslagen uit aantal gewonnen partijen per speler -> {"r:m": winnaar}
+function resultsFromWins(players, slots, wins){
+  const id = {}; players.forEach((p,i)=>id[p.name]=i);
+  const W = players.map(p=>wins[p.name]||0), res = {}; let cur = slots.slice();
+  for (let r=0;r<7;r++){ const next=[];
+    for (let m=0;m<cur.length/2;m++){ const a=cur[2*m], b=cur[2*m+1]; let w=-1;
+      if (a>=0&&b>=0){ if (W[a]>r) w=a; else if (W[b]>r) w=b; }
+      if (w>=0) res[r+':'+m]=w; next.push(w); }
+    cur=next; }
+  return res;
+}
+
+function parseData(D){
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/^Robert Owen$/,'Rob Owen').trim();
+  const players = [], idx = {};
+  D.FORM.split('\n').forEach((l,i)=>{const [n,a]=l.split('|');idx[n]=players.length;
+    players.push({name:n,avg:parseFloat(a),est:a.includes('*'),rank:i+1,cat:null,seed:D.SEEDS[n]||null});});
+  for (const c in D.CATS) D.CATS[c].split(',').map(norm).forEach(n=>{ if(n in idx) players[idx[n]].cat=c; else throw new Error('cat? '+n);});
+  const slots = [];
+  D.DRAW.split('\n').forEach(l=>l.split('|').forEach(n=>{ if(!(n in idx)) throw new Error('draw? '+n); slots.push(idx[n]);}));
+  players.forEach(p=>{ if(!p.cat) throw new Error('nocat '+p.name);});
+  // eerste speler van elk paar staat in de top 64 van de Order of Merit, de tweede is een kwalificant
+  slots.forEach((id,i)=>{ players[id].qual = i%2===1; });
+  players.forEach(p=>{ p.form=p.avg; p.orakel = D.ORAKEL ? (D.ORAKEL[p.name] ?? null) : null; p.stage = D.STAGE ? (D.STAGE[p.name]||0) : 0; });
+  return {players, slots};
+}
+
+// P(A wint partij) gegeven verschil d in gemiddelde, met beurtwissel en eerst-gooien-voordeel
+function makeWinTable(k, hold){
+  const h = Math.log(hold/(1-hold)), sig = x=>1/(1+Math.exp(-x));
+  const N = 801, tab = SETS.map(()=>new Float64Array(N)); // d van -40..40 stap 0.1
+  // kans dat A wint als race naar `need`, met kans pFirst/pSecond afhankelijk van wie begint (wisselend)
+  const race = (need, pStart, pOther, aStarts)=>{ // DP over (a,b)
+    const f = []; for (let a=need;a>=0;a--){ f[a]=[]; for (let b=need;b>=0;b--){
+      if (a===need){f[a][b]=1;continue;} if (b===need){f[a][b]=0;continue;}
+      const n=a+b, p=((n%2===0)===aStarts)?pStart:pOther; f[a][b]=p*f[a+1][b]+(1-p)*f[a][b+1]; } }
+    return f[0][0]; };
+  for (let i=0;i<N;i++){
+    const d = (i-400)/10, pT = sig(h+k*d), pR = sig(-h+k*d);
+    const sA = race(3,pT,pR,true), sB = race(3,pT,pR,false); // set gewonnen als A begint / B begint
+    SETS.forEach((need,r)=>{ tab[r][i] = (race(need,sA,sB,true)+race(need,sA,sB,false))/2; });
+  }
+  return (r,d)=>{ let x=(d+40)*10; if(x<0)x=0; if(x>800)x=800; const i=Math.floor(x), f=x-i; return i>=800?tab[r][800]:tab[r][i]*(1-f)+tab[r][i+1]*f; };
+}
+
+// Simuleer N toernooien. results: {"r:m": winnerId} vastliggende uitslagen
+function simulate(players, slots, opt){
+  const {N=8000, k=0.08, hold=0.6, sd=1.5, results={}, seed=12345} = opt;
+  const win = makeWinTable(k, hold);
+  let s = seed>>>0; const rnd=()=>{ s=(s+0x6D2B79F5)>>>0; let t=s; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
+  const gauss=()=>{ let u=0,v=0; while(!u)u=rnd(); v=rnd(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+  const P = players.length;
+  // per sim, per ronde, per partij: deelnemers en winnaar; wins[sim*P+p]
+  const wins = new Uint8Array(N*P), opp = new Int16Array(N*P*7);
+  const matchA = [], matchB = [], matchW = []; // [r] -> Int16Array(N*nm)
+  for (let r=0;r<7;r++){ const nm=64>>r; matchA.push(new Int16Array(N*nm)); matchB.push(new Int16Array(N*nm)); matchW.push(new Int16Array(N*nm)); }
+  const rating = new Float64Array(P);
+  const cur = new Int16Array(128);
+  for (let n=0;n<N;n++){
+    for (let p=0;p<P;p++) rating[p]=players[p].avg+sd*gauss();
+    for (let i=0;i<128;i++) cur[i]=slots[i];
+    let len=128;
+    for (let r=0;r<7;r++){ const nm=len/2;
+      for (let m=0;m<nm;m++){ const a=cur[2*m], b=cur[2*m+1]; const key=r+':'+m;
+        let w; const fixed = results[key];
+        if (fixed!==undefined && (fixed===a||fixed===b)) w=fixed;
+        else w = rnd()<win(r, rating[a]-rating[b]) ? a : b;
+        matchA[r][n*nm+m]=a; matchB[r][n*nm+m]=b; matchW[r][n*nm+m]=w; wins[n*P+w]++; opp[(n*P+a)*7+r]=b; opp[(n*P+b)*7+r]=a; cur[m]=w; }
+      len=nm; }
+  }
+  // samenvatting per speler
+  const reach = players.map(()=>new Float64Array(8)); // kans om minstens j partijen te winnen
+  const ev = new Float64Array(P);
+  for (let n=0;n<N;n++) for (let p=0;p<P;p++){ const w=wins[n*P+p]; const pts=PTS[players[p].cat];
+    let t=0; for(let j=0;j<w;j++){ t+=pts[j]; reach[p][j+1]++; } ev[p]+=t; }
+  for (let p=0;p<P;p++){ ev[p]/=N; reach[p][0]=1; for(let j=1;j<8;j++) reach[p][j]/=N; }
+  // a-priori winkans per partij (zonder ruis), voor aanvoerderskeuze
+  const baseWin = (r,a,b)=>win(r, players[a].avg-players[b].avg);
+  // verwachte punten als je speler p in ronde r tegen q opstelt (voor aanvoerderskeuze)
+  const capV = new Float32Array(7*P*P);
+  for (let r=0;r<7;r++) for (let a=0;a<P;a++) for (let b=0;b<P;b++) capV[(r*P+a)*P+b]=baseWin(r,a,b)*PTS[players[a].cat][r];
+  return {N, P, wins, opp, matchA, matchB, matchW, reach, ev, baseWin, win, capV};
+}
+
+// Ploegscore incl. aanvoerder: per ronde kies je de levende speler met de hoogste verwachte punten
+function teamScore(players, sim, team){
+  const {N, P, wins, opp, capV} = sim; const T=team.length;
+  const pts = team.map(p=>PTS[players[p].cat]);
+  let base=0; for (const p of team) base+=sim.ev[p];
+  let capt=0;
+  for (let n=0;n<N;n++){ const o=n*P;
+    for (let r=0;r<7;r++){ let bestV=-1, bi=-1;
+      for (let t=0;t<T;t++){ const p=team[t]; if (wins[o+p]<r) continue; // speelt ronde r
+        const q=opp[(o+p)*7+r], v=capV[(r*P+p)*P+q]; if (v>bestV){bestV=v;bi=t;} }
+      if (bi<0) break;
+      if (wins[o+team[bi]]>r) capt+=(MULT[r]-1)*pts[bi][r];
+    } }
+  capt/=N; return {base, capt, total: base+capt};
+}
+
+function optimize(players, sim, locked=[]){
+  const byCat = {}; for (const c in QUOTA) byCat[c]=players.map((p,i)=>i).filter(i=>players[i].cat===c).sort((x,y)=>sim.ev[y]-sim.ev[x]);
+  const lockedCats = new Set(locked.map(i=>players[i].cat));
+  let team = locked.slice(); for (const c in QUOTA) if (!lockedCats.has(c)) team.push(...byCat[c].slice(0,QUOTA[c]));
+  let score = teamScore(players, sim, team).total;
+  for (let pass=0; pass<2; pass++){ let improved=false;
+    for (const c in QUOTA){ if (lockedCats.has(c)) continue; const cand = byCat[c].slice(0, Math.min(byCat[c].length, QUOTA[c]+12));
+      for (let si=0; si<team.length; si++){ if (players[team[si]].cat!==c) continue;
+        for (const x of cand){ if (team.includes(x)) continue; const t2=team.slice(); t2[si]=x;
+          const s2=teamScore(players, sim, t2).total; if (s2>score+0.01){ score=s2; team=t2; improved=true; } } } }
+    if(!improved) break; }
+  return {team, score};
+}
+if (typeof module !== 'undefined') module.exports = {PTS, MULT, SETS, QUOTA, RONDES, parseData, setRatings, resultsFromWins, makeWinTable, simulate, teamScore, optimize};
+
+</script>
+<script>
+var TEAMS = {};
+// gegevens laden: teams.json (ploegen en aanvoerders) en results.json (uitslagen, automatisch bijgewerkt)
+// eerst rechtstreeks uit de repository (meteen actueel), anders de kopie naast de pagina
+const RAW = 'https://raw.githubusercontent.com/markvisser08/wk-darts/main/';
+async function get(u){ const r = await fetch(u+'?t='+Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(u+': '+r.status); return r.json(); }
+async function loadJSON(f){ try { return await get(RAW+f); } catch(e) { return get(f); } }
+async function loadResults(){ try { const j = await loadJSON('results.json'); WINS = j.wins||{}; UPDATED = j.updated||''; SCHED_EXTRA = j.schedule||''; } catch(e){ UPDATED = 'uitslagen konden niet geladen worden'; } }
+Promise.all([loadResults(), loadJSON('teams.json').then(t=>{ TEAMS=t; }).catch(()=>{ TEAMS={'Mark':{team:[],capt:{}}}; })]).then(app);
+// elke 10 minuten kijken of er nieuwe uitslagen zijn
+setInterval(async()=>{ const old = UPDATED; await loadResults(); if (UPDATED!==old && window.recompute) window.recompute(); }, 10*60*1000);
+function app(){
+const D = {FORM, DRAW, CATS, SEEDS, ORAKEL, STAGE};
+const {players, slots} = parseData(D);
+const P = players.length, byName = {}; players.forEach((p,i)=>byName[p.name]=i);
+const DEF = {k:0.08, sd:1.5, orakel:0.4, stage:0.5, qual:1.0};
+const store = { get(k,d){ try{ const v=localStorage.getItem('scdarts-'+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('scdarts-'+k, JSON.stringify(v)); }catch(e){} } };
+let cfg = Object.assign({}, DEF, store.get('cfg', {}));
+let resNames = store.get('results', {});            // "r:m" -> naam winnaar
+let who = store.get('who', 'Mark'); if (!(who in TEAMS)) who='Mark';
+{ const h=decodeURIComponent(location.hash.slice(1)).toLowerCase(); const m=Object.keys(TEAMS).find(n=>n.toLowerCase()===h); if (m) who=m; }
+let teamNames = null;
+let sim=null, adv=null, team=[], cat='A', rnd=0;
+const $ = id=>document.getElementById(id);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = x=> x>=0.995 ? '>99%' : x<0.005 && x>0 ? '<1%' : Math.round(x*100)+'%';
+const results = ()=>{ const r=resultsFromWins(players, slots, WINS); for (const k in resNames) if (resNames[k] in byName) r[k]=byName[resNames[k]]; return r; };
+const autoNf = ()=>Object.keys(resultsFromWins(players, slots, WINS)).length;
+
+// bekende deelnemers per ronde volgens ingevoerde uitslagen
+function bracket(){
+  const R=results(), rounds=[]; let cur=slots.map(x=>x);
+  for (let r=0;r<7;r++){ const ms=[], next=[];
+    for (let m=0;m<cur.length/2;m++){ const a=cur[2*m], b=cur[2*m+1], w=R[r+':'+m];
+      ms.push({r,m,a,b,w: (w===a||w===b)&&a>=0&&b>=0 ? w : -1}); next.push(ms[m].w); }
+    rounds.push(ms); cur=next; }
+  return rounds;
+}
+function currentRound(br){ for (let r=0;r<7;r++) if (br[r].some(m=>m.w<0)) return r; return 6; }
+function opponentR1(p){ const s=slots.indexOf(p); return slots[s^1]; }
+
+function compute(){
+  $('status').textContent='Rekenen… dit duurt een paar seconden';
+  setTimeout(()=>{
+    const t0=performance.now();
+    setRatings(players, cfg);
+    sim = simulate(players, slots, {N:8000, k:cfg.k, sd:cfg.sd, results:results()});
+    // advies blijft gebaseerd op de situatie vóór het toernooi (de ploeg ligt na de deadline vast)
+    if (!adv){ const s0 = Object.keys(results()).length ? simulate(players, slots, {N:8000, k:cfg.k, sd:cfg.sd, results:{}}) : sim; adv = optimize(players, s0, LOCKED.filter(n=>n in byName).map(n=>byName[n])); }
+    loadWho();
+    $('status').textContent = 'Klaar: 8.000 toernooien gesimuleerd in '+((performance.now()-t0)/1000).toFixed(1)+' s'+' · data bijgewerkt '+UPDATED+(autoNf()?' · '+autoNf()+' uitslagen automatisch':'')+(Object.keys(resNames).length?' · '+Object.keys(resNames).length+' zelf ingevoerd':'');
+    renderAll();
+  }, 30);
+}
+function loadWho(){ const T=TEAMS[who]||{team:[],capt:{}};
+  { const own=store.get('team-'+who, null); teamNames = (Array.isArray(own) && own.length) ? own : T.team; } team = teamNames.filter(n=>n in byName).map(n=>byName[n]);
+  capt = Object.assign({}, T.capt, store.get('capt-'+who, {})); }
+function saveTeam(){ teamNames = team.map(i=>players[i].name); store.set('team-'+who, teamNames); }
+
+function renderHead(){
+  const s = teamScore(players, sim, team);
+  $('tot').innerHTML = Math.round(s.total).toLocaleString('nl-NL')+'<small>verwachte punten van je ploeg</small>';
+  $('pBase').innerHTML = Math.round(s.base).toLocaleString('nl-NL')+'<span>zonder aanvoerder</span>';
+  $('pCapt').innerHTML = '+'+Math.round(s.capt).toLocaleString('nl-NL')+'<span>extra via aanvoerder</span>';
+  $('pCnt').innerHTML = team.length+'/20<span>spelers gekozen</span>';
+  const same = adv.team.every(i=>team.includes(i)) && team.length===20;
+  $('noTeam').hidden = team.length>0; $('noTeam').textContent = 'De ploeg van '+who+' is nog niet ingevuld.';
+}
+
+function renderTeam(){
+  const br=bracket(), cr=currentRound(br), set=new Set(team);
+  // aanvoerdersadvies voor de eerstvolgende ronde
+  const opts = team.filter(p=>sim.reach[p][cr]>0.001).map(p=>({p, v:sim.reach[p][cr+1]*PTS[players[p].cat][cr]*(MULT[cr]-1)})).sort((a,b)=>b.v-a.v).slice(0,3);
+  $('capt').innerHTML = '<h3>Aanvoerder voor '+RONDES[cr].toLowerCase()+'</h3>'+(opts.length?'<div class="small mute">Hoogste verwachte extra punten (×'+MULT[cr]+'). Wissel kan tot zijn partij begint.</div><ol>'+opts.map(o=>'<li><b>'+esc(players[o.p].name)+'</b> · categorie '+players[o.p].cat+' · +'+Math.round(o.v)+' verwacht</li>').join('')+'</ol>':'<div class="mute">Niemand uit je ploeg speelt deze ronde nog.</div>');
+  let html='';
+  for (const c in QUOTA){
+    const mine = team.filter(p=>players[p].cat===c).sort((a,b)=>sim.ev[b]-sim.ev[a]);
+    html += '<section class="cat"><header><b>Categorie '+c+'</b><span>'+mine.length+' van '+QUOTA[c]+' · '+PTS[c][0]+' tot '+Math.max(...PTS[c])+' punten per zege</span></header>';
+    if (!mine.length) html+='<div class="empty">Nog niemand gekozen.</div>';
+    for (const p of mine){ const o=opponentR1(p), pl=players[p];
+      const w1 = sim.reach[p][1], tags=[];
+      if (set.has(o)) tags.push('<span class="tag">ronde 1 tegen '+esc(players[o].name)+', ook in ploeg</span>');
+      const s=slots.indexOf(p), grp=[s^2, s^3].map(x=>slots[x]).filter(x=>set.has(x));
+      if (grp.length) tags.push('<span class="tag">mogelijk ronde 2 tegen '+grp.map(x=>esc(players[x].name)).join(' of ')+'</span>');
+      const out = sim.reach[p][cr]<0.001;
+      html += '<div class="row"'+(out?' style="opacity:.5"':'')+'><div class="nm">'+esc(pl.name)+(pl.seed?' <span class="mute small">('+pl.seed+')</span>':'')+tags.join('')+'</div>'+
+        '<div class="ev">'+Math.round(sim.ev[p])+'<small>verw. punten</small></div>'+
+        '<div class="info">'+(out?'Uitgeschakeld':'R1 vs '+esc(players[o].name)+' · wint R1 '+pct(w1)+' · laatste 16 '+pct(sim.reach[p][4])+' · titel '+pct(sim.reach[p][7]))+'</div></div>';
+    }
+    html+='</section>';
+  }
+  $('teamList').innerHTML = html;
+}
+
+function renderPlayers(){
+  $('catChips').innerHTML = Object.keys(QUOTA).map(c=>'<button class="chip" aria-pressed="'+(c===cat)+'" data-c="'+c+'">'+c+'</button>').join('');
+  const cnt={}; for (const c in QUOTA) cnt[c]=team.filter(p=>players[p].cat===c).length;
+  $('quota').innerHTML = Object.keys(QUOTA).map(c=>'<b>'+c+'</b> '+cnt[c]+'/'+QUOTA[c]).join(' · ');
+  const q=$('q').value.trim().toLowerCase();
+  const list = players.map((p,i)=>i).filter(i=> q ? players[i].name.toLowerCase().includes(q) : players[i].cat===cat).sort((a,b)=>sim.ev[b]-sim.ev[a]);
+  const mx = Math.max(...list.map(i=>sim.ev[i]),1);
+  $('ptab').innerHTML = '<thead><tr><th></th><th>Speler</th><th class="n">Form 90d</th><th class="n">Orakel 2026</th><th class="n">Sterkte</th><th>Ronde 1</th><th class="n">Wint R1</th><th class="n">Laatste 16</th><th class="n">Titel</th><th class="n">Verw. punten</th></tr></thead><tbody>'+
+    list.map(i=>{ const p=players[i], o=opponentR1(i), sel=team.includes(i);
+      return '<tr class="'+(sel?'sel':'')+'"><td><input type="checkbox" class="ck" data-p="'+i+'" '+(sel?'checked':'')+' aria-label="'+esc(p.name)+' in ploeg"></td>'+
+      '<td><b>'+esc(p.name)+'</b> <span class="small mute">'+p.cat+(p.seed?' · ('+p.seed+')':'')+(adv.team.includes(i)?' · advies':'')+'</span></td>'+
+      '<td class="n">'+p.form.toFixed(2)+(p.est?'*':'')+'</td><td class="n">'+(p.orakel!==null?p.orakel.toFixed(2):'<span class="mute">–</span>')+'</td><td class="n"><b>'+p.avg.toFixed(1)+'</b><div class="small mute">'+(p.adj>=0?'+':'')+p.adj.toFixed(1)+(p.stage?' stage':'')+(p.qual?' kwal.':'')+'</div></td><td>'+esc(players[o].name)+' <span class="small mute">'+players[o].cat+'</span></td>'+
+      '<td class="n">'+pct(sim.reach[i][1])+'</td><td class="n">'+pct(sim.reach[i][4])+'</td><td class="n">'+pct(sim.reach[i][7])+'</td>'+
+      '<td class="n"><b>'+Math.round(sim.ev[i])+'</b><div class="meter"><i style="width:'+(sim.ev[i]/mx*100).toFixed(1)+'%"></i></div></td></tr>'; }).join('')+'</tbody>';
+}
+
+function renderMatches(){
+  const br=bracket();
+  $('rndChips').innerHTML = RONDES.map((n,r)=>'<button class="chip" aria-pressed="'+(r===rnd)+'" data-r="'+r+'">'+(r<4?'R'+(r+1):['KF','HF','F'][r-4])+'</button>').join('');
+  const ms = br[rnd].filter(m=>m.a>=0&&m.b>=0), set=new Set(team);
+  const side=(m,p,pw)=>'<button class="side'+(m.w===p?' win':m.w>=0?' lose':'')+(set.has(p)?' mine':'')+'" data-k="'+m.r+':'+m.m+'" data-p="'+p+'"><b>'+esc(players[p].name)+'</b><span>'+players[p].cat+' · '+players[p].avg.toFixed(1)+' · '+pct(pw)+'</span><i style="width:'+(pw*100).toFixed(0)+'%"></i></button>';
+  $('matches').innerHTML = '<h3 class="rnd">'+RONDES[rnd]+'</h3>'+(ms.length? ms.map(m=>{ const pa=sim.baseWin(m.r,m.a,m.b); return '<div class="match">'+side(m,m.a,pa)+side(m,m.b,1-pa)+'</div>'; }).join('') : '<p class="mute">Deze partijen zijn pas bekend als de vorige ronde is ingevuld.</p>');
+}
+
+
+let capt = {}; // ronde -> naam
+const fmtDay = iso=>{ const [y,m,d]=iso.split('-').map(Number); const dt=new Date(y,m-1,d);
+  return dt.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'}); };
+const todayIso = ()=>{ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
+const badge = c=>'<span class="badge b'+c+'">'+c+'</span>';
+function sched(){ const out=[]; (SCHEDULE+'\n'+SCHED_EXTRA).split('\n').forEach(l=>{ const p=l.split('|'); if(p.length<5) return;
+  if (p[3] in byName && p[4] in byName) out.push({date:p[0],sess:p[1],time:p[2],a:byName[p[3]],b:byName[p[4]]}); }); return out; }
+function calcPoints(tm, cp, br){
+  const won={}, lost=new Set(); br.forEach(rs=>rs.forEach(m=>{ if(m.w>=0){ won[m.w]=(won[m.w]||0)+1; lost.add(m.w===m.a?m.b:m.a); } }));
+  let tot=0, cap=0; const perCat={}; for (const c in QUOTA) perCat[c]=0;
+  for (const p of tm){ const w=won[p]||0, pts=PTS[players[p].cat]; let t=0; for(let r=0;r<w;r++){ t+=pts[r]; if(cp[r]===players[p].name){ cap+=(MULT[r]-1)*pts[r]; t+=(MULT[r]-1)*pts[r]; } } tot+=t; perCat[players[p].cat]+=t; }
+  return {won, lost, tot, cap, perCat};
+}
+function renderStand(){
+  const br=bracket();
+  const rows=Object.keys(TEAMS).map(n=>{ const T=TEAMS[n]; const own=store.get('team-'+n,null), names=(Array.isArray(own)&&own.length)?own:T.team; const tm=names.filter(x=>x in byName).map(x=>byName[x]);
+    const cp=Object.assign({},T.capt,store.get('capt-'+n,{})); if(!tm.length) return {n, empty:true};
+    const c=calcPoints(tm,cp,br), e=teamScore(players,sim,tm).total; return {n, tot:c.tot, cap:c.cap, alive:tm.filter(p=>!c.lost.has(p)).length, size:tm.length, exp:e}; })
+    .sort((a,b)=>(b.empty?-1:b.tot)-(a.empty?-1:a.tot) || (b.exp||0)-(a.exp||0));
+  $('standT').innerHTML='<thead><tr><th>#</th><th>Deelnemer</th><th class="n">Punten</th><th class="n">Aanvoerder</th><th class="n">Nog in toernooi</th><th class="n">Verwacht eindtotaal</th></tr></thead><tbody>'+
+    rows.map((x,i)=>'<tr'+(x.n===who?' class="sel"':'')+'><td>'+(x.empty?'–':i+1)+'</td><td><b>'+esc(x.n)+'</b></td>'+(x.empty?'<td colspan="4" class="mute">ploeg nog niet ingevuld</td>':
+      '<td class="n"><b>'+Math.round(x.tot)+'</b></td><td class="n">'+Math.round(x.cap)+'</td><td class="n">'+x.alive+'/'+x.size+'</td><td class="n">'+Math.round(x.exp).toLocaleString('nl-NL')+'</td>')+'</tr>').join('')+'</tbody>';
+}
+function renderPoints(){
+  const br=bracket(), set=new Set(team), won={}; // per speler aantal gewonnen partijen volgens uitslagen
+  const matchOf={}; br.forEach(rs=>rs.forEach(m=>{ if(m.a>=0&&m.b>=0){ matchOf[m.a+'-'+m.b]=m; matchOf[m.b+'-'+m.a]=m; } if(m.w>=0) won[m.w]=(won[m.w]||0)+1; }));
+  const {lost, tot, cap, perCat} = calcPoints(team, capt, br);
+  const exp = teamScore(players, sim, team).total;
+  $('ptNow').innerHTML=Math.round(tot).toLocaleString('nl-NL')+'<small>punten tot nu toe</small>';
+  $('ptCapt').innerHTML=Math.round(cap).toLocaleString('nl-NL')+'<span>waarvan aanvoerder</span>';
+  $('ptLeft').innerHTML='+'+Math.max(0,Math.round(exp-tot)).toLocaleString('nl-NL')+'<span>nog verwacht erbij</span>';
+  $('ptAlive').innerHTML=team.filter(p=>!lost.has(p)).length+'/'+team.length+'<span>spelers nog in het toernooi</span>';
+  $('ptCats').innerHTML=Object.keys(QUOTA).map(c=>'<div><b>'+Math.round(perCat[c])+'</b><span>'+badge(c)+'categorie</span></div>').join('');
+  const cr=currentRound(br);
+  $('capSel').innerHTML=RONDES.slice(0,Math.min(7,cr+2)).map((n,r)=>{ const opts=team.filter(p=>(won[p]||0)>=r || r>cr).map(p=>players[p].name).sort();
+    return '<label>'+n+' (×'+MULT[r]+')<select data-r="'+r+'"><option value="">Kies aanvoerder</option>'+opts.map(o=>'<option'+(capt[r]===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>'; }).join('');
+  // dagen
+  const ss=sched().filter(g=>set.has(g.a)||set.has(g.b)), byDay={}; ss.forEach(g=>(byDay[g.date]=byDay[g.date]||[]).push(g));
+  const today=todayIso(); let html='';
+  Object.keys(byDay).sort().forEach(day=>{ const so=g=>(g.sess==='Middag'?'0':'1')+(g.time||'99:99'); const gs=byDay[day].sort((x,y)=>so(x).localeCompare(so(y)));
+    let dayPts=0;
+    const rows=gs.map(g=>{ const mine=set.has(g.a)?g.a:g.b, opp=mine===g.a?g.b:g.a, m=matchOf[g.a+'-'+g.b], r=m?m.r:0, pl=players[mine];
+      const both=set.has(g.a)&&set.has(g.b), isCap=capt[r]===pl.name, pts=PTS[pl.cat][r]*(isCap?MULT[r]:1);
+      const st = m&&m.w>=0 ? (m.w===mine?'won':'lost') : '';
+      if (st==='won') dayPts+=pts; if (both && m && m.w>=0 && m.w!==mine){ const op=players[opp]; dayPts+=PTS[op.cat][r]*(capt[r]===op.name?MULT[r]:1); }
+      const pw = m ? (mine===m.a?sim.baseWin(r,m.a,m.b):1-sim.baseWin(r,m.a,m.b)) : 0;
+      const sub = (both?'<span class="tag">beide in je ploeg</span> ':'')+(isCap?'<span class="tag g">aanvoerder</span> ':'')+RONDES[r]+' · '+(st==='won'?'gewonnen':st==='lost'?'verloren':'winkans '+pct(pw));
+      return '<div class="gm '+st+'"><div class="t">'+(g.time||g.sess.toLowerCase())+'</div><div class="who"><b>'+badge(pl.cat)+esc(pl.name)+'</b> <span class="mute">tegen</span> '+badge(players[opp].cat)+esc(players[opp].name)+'<div>'+sub+'</div></div><div class="pts">'+(st==='lost'?'0':(st==='won'?'+':'')+pts)+'<small>'+(st?'punten':'bij winst')+'</small></div></div>'; }).join('');
+    html+='<section class="day'+(day===today?' today':'')+'"><header>'+fmtDay(day)+(day===today?' · vandaag':'')+'<span>'+gs.length+' partij'+(gs.length>1?'en':'')+(dayPts?' · '+dayPts+' punten':'')+'</span></header>'+rows+'</section>'; });
+  // spelers die nog spelen zonder bekende datum
+  const nextUnknown = team.filter(p=>!lost.has(p) && !ss.some(g=>(g.a===p||g.b===p) && (matchOf[g.a+'-'+g.b]||{}).r===(won[p]||0)));
+  if (nextUnknown.length) html+='<section class="day"><header>Nog in te plannen<span>datum volgt zodra de PDC het programma bekendmaakt</span></header>'+nextUnknown.map(p=>{ const r=won[p]||0, pl=players[p];
+    const m=br[r]&&br[r].find(x=>x.a===p||x.b===p), opp=m?(m.a===p?m.b:m.a):-1;
+    return '<div class="gm"><div class="t">'+(r<4?'R'+(r+1):['KF','HF','F'][r-4])+'</div><div class="who"><b>'+badge(pl.cat)+esc(pl.name)+'</b> <span class="mute">tegen</span> '+(opp>=0?badge(players[opp].cat)+esc(players[opp].name):'<span class="mute">winnaar van een andere partij</span>')+'<div>'+RONDES[r]+' · kans om te winnen '+pct(sim.reach[p][r+1]/Math.max(sim.reach[p][r],1e-9))+'</div></div><div class="pts">'+PTS[pl.cat][r]+'<small>bij winst</small></div></div>'; }).join('')+'</section>';
+  $('days').innerHTML=html;
+}
+function renderAll(){ renderHead(); renderTeam(); renderPoints(); renderStand(); renderPlayers(); renderMatches(); }
+
+// events
+$('who').innerHTML = Object.keys(TEAMS).map(n=>'<option'+(n===who?' selected':'')+'>'+esc(n)+'</option>').join('');
+$('who').addEventListener('change',e=>{ who=e.target.value; store.set('who',who); try{ history.replaceState(null,'','#'+who.toLowerCase()); }catch(_){} loadWho(); if(sim) renderAll(); });
+window.addEventListener('hashchange',()=>{ const h=decodeURIComponent(location.hash.slice(1)).toLowerCase(); const m=Object.keys(TEAMS).find(n=>n.toLowerCase()===h); if(m&&m!==who){ who=m; $('who').value=m; loadWho(); if(sim) renderAll(); } });
+document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return;
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+b.dataset.v)); });
+$('catChips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; cat=b.dataset.c; $('q').value=''; renderPlayers(); });
+$('q').addEventListener('input',()=>renderPlayers());
+$('ptab').addEventListener('change',e=>{ const c=e.target.closest('.ck'); if(!c) return; const i=+c.dataset.p, pc=players[i].cat;
+  if (c.checked){ if (team.filter(p=>players[p].cat===pc).length>=QUOTA[pc]){ c.checked=false; $('quota').insertAdjacentHTML('beforeend',' <span class="tag">Categorie '+pc+' is vol: haal eerst iemand weg</span>'); return; } team.push(i); }
+  else team=team.filter(p=>p!==i);
+  saveTeam(); renderHead(); renderTeam(); renderPoints(); renderStand(); renderPlayers(); });
+$('capSel').addEventListener('change',e=>{ const sel=e.target.closest('select'); if(!sel) return; if(sel.value) capt[sel.dataset.r]=sel.value; else delete capt[sel.dataset.r]; const ov=store.get('capt-'+who,{}); ov[sel.dataset.r]=sel.value; store.set('capt-'+who,ov); renderPoints(); renderStand(); });
+$('rndChips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; rnd=+b.dataset.r; renderMatches(); });
+$('matches').addEventListener('click',e=>{ const b=e.target.closest('.side'); if(!b) return; const k=b.dataset.k, n=players[+b.dataset.p].name;
+  if (resNames[k]===n) delete resNames[k]; else resNames[k]=n;
+  // latere uitslagen die niet meer kloppen weghalen
+  const br=bracket(); for (const key in resNames){ const [r,m]=key.split(':').map(Number); const mt=br[r][m]; if (!(mt.a>=0&&mt.b>=0) || ![mt.a,mt.b].includes(byName[resNames[key]])) delete resNames[key]; }
+  store.set('results', resNames); renderMatches(); renderPoints(); $('status').textContent='Uitslag aangepast. Druk op Herbereken om de kansen bij te werken.'; });
+$('recalc').addEventListener('click',compute); $('recalc2').addEventListener('click',()=>{ adv=null; compute(); });
+const showCfg=()=>{ $('kS').value=cfg.k; $('sdS').value=cfg.sd; $('oS').value=cfg.orakel; $('stS').value=cfg.stage; $('qS').value=cfg.qual;
+  $('kV').textContent='('+cfg.k.toFixed(3)+')'; $('sdV').textContent='(± '+cfg.sd.toFixed(2)+' punt gemiddelde)';
+  $('oV').textContent='('+Math.round(cfg.orakel*100)+'%)'; $('stV').textContent='('+Math.round(cfg.stage*100)+'% van het gemeten verschil)'; $('qV').textContent='(−'+cfg.qual.toFixed(2)+' punt)'; };
+[['oS','orakel'],['stS','stage'],['qS','qual']].forEach(([id,key])=>$(id).addEventListener('input',e=>{ cfg[key]=+e.target.value; store.set('cfg',cfg); showCfg(); }));
+$('kS').addEventListener('input',e=>{ cfg.k=+e.target.value; store.set('cfg',cfg); showCfg(); });
+$('sdS').addEventListener('input',e=>{ cfg.sd=+e.target.value; store.set('cfg',cfg); showCfg(); });
+$('reset').addEventListener('click',()=>{ adv=null; cfg=Object.assign({},DEF); store.set('cfg',cfg); showCfg(); compute(); });
+showCfg(); compute();
+window.recompute = compute;
+}
+</script>
+</body>
+</html>
