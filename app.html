@@ -801,7 +801,7 @@ function renderPoints(){
   // dagen
   const ss=sched().filter(g=>set.has(g.a)||set.has(g.b)), byDay={}; ss.forEach(g=>(byDay[g.date]=byDay[g.date]||[]).push(g));
   const today=todayIso(); let html='';
-  Object.keys(byDay).sort().forEach(day=>{ const so=g=>(g.sess==='Middag'?'0':'1')+(g.time||'99:99'); const gs=byDay[day].sort((x,y)=>so(x).localeCompare(so(y)));
+  const dOrd=d=>d===today?'0':d>today?'1'+d:'2'+(99999999-+d.replace(/-/g,'')); Object.keys(byDay).sort((x,y)=>dOrd(x).localeCompare(dOrd(y))).forEach(day=>{ const so=g=>(g.sess==='Middag'?'0':'1')+(g.time||'99:99'); const gs=byDay[day].sort((x,y)=>so(x).localeCompare(so(y)));
     let dayPts=0;
     const rows=gs.map(g=>{ const mine=set.has(g.a)?g.a:g.b, opp=mine===g.a?g.b:g.a, m=matchOf[g.a+'-'+g.b], r=m?m.r:0, pl=players[mine];
       const both=set.has(g.a)&&set.has(g.b), isCap=capt[r]===pl.name, pts=PTS[pl.cat][r]*(isCap?MULT[r]:1);
