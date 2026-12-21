@@ -1,5 +1,5 @@
 {
- "updated": "21 december 2026, 00:40 (ronde 1 compleet; ronde 2: 8 van 32 partijen gespeeld)",
+ "updated": "21 december 2026, 16:40 (ronde 1 compleet; ronde 2: 10 van 32 partijen gespeeld)",
  "wins": {
   "Luke Littler": 2,
   "Joe Cullen": 1,
@@ -42,7 +42,7 @@
   "Luke Humphries": 1,
   "Niko Springer": 1,
   "Mensur Suljovic": 1,
-  "Ritchie Edhouse": 1,
+  "Ritchie Edhouse": 2,
   "Dirk van Duijvenbode": 1,
   "Stephen Bunting": 1,
   "Bradley Brooks": 1,
@@ -59,12 +59,12 @@
   "William O'Connor": 1,
   "Man Lok Leung": 1,
   "Dave Chisnall": 1,
-  "Krzysztof Ratajski": 1,
+  "Krzysztof Ratajski": 2,
   "Danny Noppert": 1,
   "Nitin Kumar": 1,
   "Ricardo Pietreczko": 1,
   "Nathan Aspinall": 1,
   "Luke Woodhouse": 1
  },
- "schedule": "2026-12-20|Middag|13:48|Cor Dekker|Ian White\n2026-12-20|Middag|14:55|Andrew Gilding|Haruki Muramatsu\n2026-12-20|Middag|16:00|Jack Drayton|Jeffrey de Graaf\n2026-12-20|Middag|17:00|Joe Cullen|Scott Williams\n2026-12-20|Avond|20:15|Kevin Doets|Connor Scutt\n2026-12-20|Avond|21:15|Beau Greaves|Gabriel Clemens\n2026-12-20|Avond|22:15|Luke Littler|Adam Sevada\n2026-12-20|Avond|23:15|Jermaine Wattimena|Ricky Evans\n2026-12-21|Middag|13:45|William O'Connor|Ritchie Edhouse\n2026-12-21|Middag||Krzysztof Ratajski|Christian Perez\n2026-12-21|Middag|15:45|Adam Gawlas|Charlie Manby\n2026-12-21|Middag|16:45|Rob Cross|Ricardo Pietreczko\n2026-12-21|Avond|20:15|Martin Schindler|Karel Sedlacek\n2026-12-21|Avond|21:15|Joe Hunt|Archie Self\n2026-12-21|Avond|22:15|Luke Humphries|Bradley Brooks\n2026-12-21|Avond|23:15|Nathan Aspinall|Callan Rydz\n2026-12-22|Middag|13:45|Daryl Gurney|Mensur Suljovic\n2026-12-22|Middag|14:45|Niels Zonneveld|Paolo Nebrida\n2026-12-22|Middag|15:45|Danny Noppert|Justin Hood\n2026-12-22|Middag|16:45|Stephen Bunting|Lukas Wenig\n2026-12-22|Avond|20:15|Dirk van Duijvenbode|Raymond van Barneveld\n2026-12-22|Avond|21:15|Gary Anderson|Michael Smith\n2026-12-22|Avond|22:15|Gian van Veen|Henry Coates\n2026-12-22|Avond|23:15|Ross Smith|Rob Owen\n2026-12-23|Middag||Niko Springer|Ryuta Arihara\n2026-12-23|Middag||Ryan Joyce|Nitin Kumar\n2026-12-23|Middag||Raymond Smith|Alan Soutar\n2026-12-23|Middag||Luke Woodhouse|Man Lok Leung\n2026-12-23|Avond||Wessel Nijman|Max Hopp\n2026-12-23|Avond||Ryan Searle|Cam Crabtree\n2026-12-23|Avond||Michael van Gerwen|Keane Barry\n2026-12-23|Avond||Damon Heta|Dave Chisnall"
+ "schedule": "2026-12-20|Middag|13:48|Cor Dekker|Ian White\n2026-12-20|Middag|14:55|Andrew Gilding|Haruki Muramatsu\n2026-12-20|Middag|16:00|Jack Drayton|Jeffrey de Graaf\n2026-12-20|Middag|17:00|Joe Cullen|Scott Williams\n2026-12-20|Avond|20:15|Kevin Doets|Connor Scutt\n2026-12-20|Avond|21:15|Beau Greaves|Gabriel Clemens\n2026-12-20|Avond|22:15|Luke Littler|Adam Sevada\n2026-12-20|Avond|23:15|Jermaine Wattimena|Ricky Evans\n2026-12-21|Middag|13:45|William O'Connor|Ritchie Edhouse\n2026-12-21|Middag|14:45|Krzysztof Ratajski|Christian Perez\n2026-12-21|Middag|15:45|Adam Gawlas|Charlie Manby\n2026-12-21|Middag|16:45|Rob Cross|Ricardo Pietreczko\n2026-12-21|Avond|20:15|Martin Schindler|Karel Sedlacek\n2026-12-21|Avond|21:15|Joe Hunt|Archie Self\n2026-12-21|Avond|22:15|Luke Humphries|Bradley Brooks\n2026-12-21|Avond|23:15|Nathan Aspinall|Callan Rydz\n2026-12-22|Middag|13:45|Daryl Gurney|Mensur Suljovic\n2026-12-22|Middag|14:45|Niels Zonneveld|Paolo Nebrida\n2026-12-22|Middag|15:45|Danny Noppert|Justin Hood\n2026-12-22|Middag|16:45|Stephen Bunting|Lukas Wenig\n2026-12-22|Avond|20:15|Dirk van Duijvenbode|Raymond van Barneveld\n2026-12-22|Avond|21:15|Gary Anderson|Michael Smith\n2026-12-22|Avond|22:15|Gian van Veen|Henry Coates\n2026-12-22|Avond|23:15|Ross Smith|Rob Owen\n2026-12-23|Middag|13:45|Niko Springer|Ryuta Arihara\n2026-12-23|Middag|14:45|Ryan Joyce|Nitin Kumar\n2026-12-23|Middag|15:45|Raymond Smith|Alan Soutar\n2026-12-23|Middag|16:45|Luke Woodhouse|Man Lok Leung\n2026-12-23|Avond||Wessel Nijman|Max Hopp\n2026-12-23|Avond||Ryan Searle|Cam Crabtree\n2026-12-23|Avond||Michael van Gerwen|Keane Barry\n2026-12-23|Avond||Damon Heta|Dave Chisnall\n2026-12-27|Middag||Beau Greaves|Jack Drayton\n2026-12-27|Avond||Luke Littler|Scott Williams\n2026-12-28|Middag||Cor Dekker|Kevin Doets"
 }
